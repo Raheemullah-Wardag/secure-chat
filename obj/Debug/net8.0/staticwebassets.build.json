@@ -1,0 +1,11 @@
+{
+  "Version": 1,
+  "Hash": "+XJNDW5NeOtrNiXRWOxAv1uxIxOo1hhheHSp5u/jGPg=",
+  "Source": "SecureChat.Api",
+  "BasePath": "_content/SecureChat.Api",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [],
+  "Assets": []
+}

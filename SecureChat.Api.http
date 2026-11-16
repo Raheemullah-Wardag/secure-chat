@@ -1,0 +1,30 @@
+@SecureChat.Api_HostAddress = http://localhost:5243
+
+POST {{SecureChat.Api_HostAddress}}/api/Auth/register
+Content-Type: application/json
+
+{
+  "username": "sampleuser",
+  "email": "sampleuser@example.com",
+  "password": "SamplePassword123!"
+}
+
+###
+
+POST {{SecureChat.Api_HostAddress}}/api/Auth/login
+Content-Type: application/json
+
+{
+  "usernameOrEmail": "sampleuser",
+  "password": "SamplePassword123!"
+}
+
+###
+
+POST {{SecureChat.Api_HostAddress}}/api/Auth/login
+Content-Type: application/json
+
+{
+  "usernameOrEmail": "unknown@example.com",
+  "password": "WrongPassword123!"
+}
