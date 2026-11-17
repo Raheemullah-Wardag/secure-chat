@@ -68,3 +68,4 @@ F:\Secure Chat\SecureChat.Api\obj\Debug\net8.0\refint\SecureChat.Api.dll
 F:\Secure Chat\SecureChat.Api\obj\Debug\net8.0\SecureChat.Api.pdb
 F:\Secure Chat\SecureChat.Api\obj\Debug\net8.0\SecureChat.Api.genruntimeconfig.cache
 F:\Secure Chat\SecureChat.Api\obj\Debug\net8.0\ref\SecureChat.Api.dll
+F:\Secure Chat\SecureChat.Api\obj\Debug\net8.0\SecureChat.Api.sourcelink.json

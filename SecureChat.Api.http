@@ -1,6 +1,7 @@
-@SecureChat.Api_HostAddress = http://localhost:5243
+@baseUrl = http://localhost:5243
 
-POST {{SecureChat.Api_HostAddress}}/api/Auth/register
+### Register a user
+POST {{baseUrl}}/api/Auth/register
 Content-Type: application/json
 
 {
@@ -9,9 +10,8 @@ Content-Type: application/json
   "password": "SamplePassword123!"
 }
 
-###
-
-POST {{SecureChat.Api_HostAddress}}/api/Auth/login
+### Log in
+POST {{baseUrl}}/api/Auth/login
 Content-Type: application/json
 
 {
@@ -19,9 +19,8 @@ Content-Type: application/json
   "password": "SamplePassword123!"
 }
 
-###
-
-POST {{SecureChat.Api_HostAddress}}/api/Auth/login
+### Log in with invalid credentials
+POST {{baseUrl}}/api/Auth/login
 Content-Type: application/json
 
 {
