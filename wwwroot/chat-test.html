@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SecureChat - Module 2 Test Client</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 24px auto; padding: 0 16px; background: #f7f8fa; }
+    .card { background: #fff; padding: 16px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 16px; }
+    input, select, button { padding: 8px 10px; margin: 4px 0; font-size: 14px; }
+    button { cursor: pointer; background: #2563eb; color: #fff; border: none; border-radius: 5px; }
+    button.danger { background: #dc2626; }
+    button.secondary { background: #475569; }
+    #messages { height: 280px; overflow-y: auto; border: 1px solid #e2e8f0; padding: 10px; background: #fcfcfd; border-radius: 6px; }
+    .msg { margin: 6px 0; padding: 6px 10px; border-radius: 6px; background: #e2e8f0; }
+    .msg.mine { background: #dbeafe; text-align: right; }
+    .meta { font-size: 11px; color: #475569; }
+    .status { font-weight: 600; color: #0f766e; }
+    .err { color: #dc2626; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h2>SecureChat — Module 2 WebSocket Tester</h2>
+
+  <div class="card">
+    <h3>1. Auth (Module 1)</h3>
+    <input id="username" placeholder="Username (for register)" />
+    <input id="email" placeholder="Email (for register) or Username/Email (login)" />
+    <input id="password" type="password" placeholder="Password" />
+    <div>
+      <button onclick="register()">Register</button>
+      <button class="secondary" onclick="login()">Login</button>
+    </div>
+    <div id="authStatus" class="status">Not logged in</div>
+  </div>
+
+  <div class="card">
+    <h3>2. Select Recipient & Start 1-on-1 Chat</h3>
+    <button class="secondary" onclick="loadUsers()">Refresh Users</button>
+    <select id="userSelect"></select>
+    <button onclick="startChat()">Open Conversation</button>
+    <div id="convStatus"></div>
+  </div>
+
+  <div class="card">
+    <h3>3. Live Chat (<span id="wsStatus">Disconnected</span>)</h3>
+    <div id="typingInfo" class="meta"></div>
+    <div id="messages"></div>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <input id="msgInput" style="flex:1" placeholder="Type a message..." oninput="sendTyping()" onkeydown="if(event.key==='Enter') sendMessage()" />
+      <button onclick="sendMessage()">Send</button>
+      <button class="danger" onclick="spamTest()">Spam 20x (Test Rate Limit)</button>
+    </div>
+    <div id="chatErr" class="err"></div>
+  </div>
+
+  <script>
+    let jwt = null;
+    let me = null;
+    let connection = null;
+    let activeConversationId = null;
+
+    async function register() {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('username').value,
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value
+        })
+      });
+      await handleAuthResponse(res);
+    }
+
+    async function login() {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          usernameOrEmail: document.getElementById('email').value || document.getElementById('username').value,
+          password: document.getElementById('password').value
+        })
+      });
+      await handleAuthResponse(res);
+    }
+
+    async function handleAuthResponse(res) {
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById('authStatus').innerText = data.message || 'Auth failed';
+        return;
+      }
+      jwt = data.token;
+      me = { id: data.userId, username: data.username };
+      document.getElementById('authStatus').innerText = `Logged in as ${me.username} (${me.id})`;
+      await connectHub();
+      await loadUsers();
+    }
+
+    async function connectHub() {
+      if (connection) await connection.stop();
+      connection = new signalR.HubConnectionBuilder()
+        .withUrl('/hubs/chat', { accessTokenFactory: () => jwt })
+        .withAutomaticReconnect()
+        .build();
+
+      connection.on('ReceiveMessage', msg => {
+        if (msg.conversationId === activeConversationId) {
+          appendMessage(msg);
+        }
+      });
+
+      connection.on('UserTyping', info => {
+        if (info.conversationId === activeConversationId) {
+          document.getElementById('typingInfo').innerText = `${info.username} is typing...`;
+          setTimeout(() => document.getElementById('typingInfo').innerText = '', 1500);
+        }
+      });
+
+      await connection.start();
+      document.getElementById('wsStatus').innerText = 'Connected via SignalR';
+    }
+
+    async function loadUsers() {
+      const res = await fetch('/api/users', { headers: { Authorization: `Bearer ${jwt}` } });
+      const users = await res.json();
+      const select = document.getElementById('userSelect');
+      select.innerHTML = users.map(u => `<option value="${u.id}">${u.username} (${u.email})</option>`).join('');
+    }
+
+    async function startChat() {
+      const targetId = document.getElementById('userSelect').value;
+      const res = await fetch(`/api/conversations/direct/${targetId}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${jwt}` }
+      });
+      const conv = await res.json();
+      activeConversationId = conv.id;
+      document.getElementById('convStatus').innerText = `Conversation ID: ${conv.id}`;
+      await loadHistory();
+    }
+
+    async function loadHistory() {
+      const res = await fetch(`/api/conversations/${activeConversationId}/messages?page=1&pageSize=30`, {
+        headers: { Authorization: `Bearer ${jwt}` }
+      });
+      const paged = await res.json();
+      document.getElementById('messages').innerHTML = '';
+      paged.items.forEach(appendMessage);
+    }
+
+    function appendMessage(m) {
+      const box = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = 'msg' + (m.senderId === me.id ? ' mine' : '');
+      div.innerHTML = `<strong>${m.senderUsername}:</strong> ${m.content}<div class="meta">${new Date(m.sentAtUtc).toLocaleTimeString()}</div>`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if (!text || !activeConversationId) return;
+      document.getElementById('chatErr').innerText = '';
+      try {
+        await connection.invoke('SendMessage', activeConversationId, text);
+        input.value = '';
+      } catch (e) {
+        document.getElementById('chatErr').innerText = e.message;
+      }
+    }
+
+    async function sendTyping() {
+      if (connection && activeConversationId) {
+        connection.invoke('Typing', activeConversationId).catch(() => {});
+      }
+    }
+
+    async function spamTest() {
+      document.getElementById('chatErr').innerText = '';
+      for (let i = 1; i <= 20; i++) {
+        try {
+          await connection.invoke('SendMessage', activeConversationId, `Spam #${i}`);
+        } catch (e) {
+          document.getElementById('chatErr').innerText = `Blocked on attempt #${i}: ${e.message}`;
+          break;
+        }
+      }
+    }
+  </script>
+</body>
+</html>

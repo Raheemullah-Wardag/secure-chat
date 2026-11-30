@@ -1,0 +1,126 @@
+using Microsoft.EntityFrameworkCore;
+using SecureChat.Api.Data;
+using SecureChat.Api.DSA;
+using SecureChat.Api.DTOs;
+using SecureChat.Api.Models;
+
+namespace SecureChat.Api.Services;
+
+public class MessageService : IMessageService
+{
+    private readonly AppDbContext _db;
+    private readonly IConversationService _conversations;
+    private readonly IRateLimiter _rateLimiter;
+
+    // Anti-spam chat bucket: 15 burst messages, refills 2 messages/second
+    private static readonly RateLimitPolicy ChatRatePolicy = new(
+        Capacity: 15,
+        RefillTokensPerSecond: 2.0
+    );
+
+    public MessageService(AppDbContext db, IConversationService conversations, IRateLimiter rateLimiter)
+    {
+        _db = db;
+        _conversations = conversations;
+        _rateLimiter = rateLimiter;
+    }
+
+    public async Task<MessageSendResult> SendMessageAsync(Guid senderId, Guid conversationId, string content)
+    {
+        // 1. DSA Token Bucket anti-flood check
+        var limit = _rateLimiter.AllowRequest("chat:send", senderId.ToString(), ChatRatePolicy);
+        if (!limit.Allowed)
+        {
+            return new MessageSendResult(
+                MessageSendStatus.RateLimited,
+                ErrorMessage: $"Message rate limit exceeded. Try again in {limit.RetryAfterSeconds}s.",
+                RetryAfterSeconds: limit.RetryAfterSeconds
+            );
+        }
+
+        // 2. Validate message text
+        string cleaned = content?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(cleaned) || cleaned.Length > 2000)
+        {
+            return new MessageSendResult(
+                MessageSendStatus.InvalidInput,
+                ErrorMessage: "Message must be between 1 and 2000 characters."
+            );
+        }
+
+        // 3. Authorization check: sender must belong to conversation
+        bool isParticipant = await _conversations.IsParticipantAsync(conversationId, senderId);
+        if (!isParticipant)
+        {
+            return new MessageSendResult(
+                MessageSendStatus.Forbidden,
+                ErrorMessage: "You are not a participant in this conversation."
+            );
+        }
+
+        // 4. Persist message in SQLite
+        var message = new Message
+        {
+            ConversationId = conversationId,
+            SenderId = senderId,
+            Content = cleaned,
+            Type = MessageType.Text,
+            SentAtUtc = DateTime.UtcNow
+        };
+
+        _db.Messages.Add(message);
+        await _db.SaveChangesAsync();
+
+        string senderUsername = await _db.Users
+            .Where(u => u.Id == senderId)
+            .Select(u => u.Username)
+            .FirstAsync();
+
+        var participantIds = await _conversations.GetParticipantIdsAsync(conversationId);
+
+        var dto = new MessageDto(
+            message.Id,
+            message.ConversationId,
+            message.SenderId,
+            senderUsername,
+            message.Content,
+            message.Type,
+            message.SentAtUtc
+        );
+
+        return new MessageSendResult(MessageSendStatus.Success, dto, participantIds);
+    }
+
+    public async Task<PagedMessagesDto?> GetMessagesAsync(Guid requesterId, Guid conversationId, int page = 1, int pageSize = 20)
+    {
+        bool isParticipant = await _conversations.IsParticipantAsync(conversationId, requesterId);
+        if (!isParticipant) return null;
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _db.Messages.Where(m => m.ConversationId == conversationId);
+        int totalCount = await query.CountAsync();
+
+        // Fetch newest page first, then order chronologically for chat display
+        var items = await query
+            .OrderByDescending(m => m.SentAtUtc)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(m => new MessageDto(
+                m.Id,
+                m.ConversationId,
+                m.SenderId,
+                m.Sender.Username,
+                m.Content,
+                m.Type,
+                m.SentAtUtc
+            ))
+            .ToListAsync();
+
+        items.Reverse();
+
+        bool hasMore = (page * pageSize) < totalCount;
+        return new PagedMessagesDto(conversationId, page, pageSize, totalCount, hasMore, items);
+    }
+}
