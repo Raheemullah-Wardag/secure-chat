@@ -13,13 +13,13 @@ public enum MessageSendStatus
 public record MessageSendResult(
     MessageSendStatus Status,
     MessageDto? Message = null,
-    List<Guid>? ParticipantIds = null,
+    List<int>? ParticipantIds = null,
     string? ErrorMessage = null,
     double? RetryAfterSeconds = null
 );
 
 public interface IMessageService
 {
-    Task<MessageSendResult> SendMessageAsync(Guid senderId, Guid conversationId, string content);
-    Task<PagedMessagesDto?> GetMessagesAsync(Guid requesterId, Guid conversationId, int page = 1, int pageSize = 20);
+    Task<MessageSendResult> SendMessageAsync(int senderId, Guid conversationId, string content);
+    Task<PagedMessagesDto?> GetMessagesAsync(int requesterId, Guid conversationId, int page = 1, int pageSize = 20);
 }

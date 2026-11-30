@@ -19,10 +19,10 @@ public class ConversationsController : ControllerBase
         _messages = messages;
     }
 
-    [HttpPost("direct/{targetUserId:guid}")]
-    public async Task<IActionResult> GetOrCreateDirect(Guid targetUserId)
+    [HttpPost("direct/{targetUserId:int}")]
+    public async Task<IActionResult> GetOrCreateDirect(int targetUserId)
     {
-        Guid currentUserId = GetCurrentUserId();
+        int currentUserId = GetCurrentUserId();
         var conv = await _conversations.GetOrCreateDirectConversationAsync(currentUserId, targetUserId);
         if (conv is null)
         {
@@ -49,8 +49,8 @@ public class ConversationsController : ControllerBase
         return Ok(result);
     }
 
-    private Guid GetCurrentUserId()
+    private int GetCurrentUserId()
     {
-        return Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        return int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     }
 }

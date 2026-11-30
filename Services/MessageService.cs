@@ -25,7 +25,7 @@ public class MessageService : IMessageService
         _rateLimiter = rateLimiter;
     }
 
-    public async Task<MessageSendResult> SendMessageAsync(Guid senderId, Guid conversationId, string content)
+    public async Task<MessageSendResult> SendMessageAsync(int senderId, Guid conversationId, string content)
     {
         // 1. DSA Token Bucket anti-flood check
         var limit = _rateLimiter.AllowRequest("chat:send", senderId.ToString(), ChatRatePolicy);
@@ -91,7 +91,7 @@ public class MessageService : IMessageService
         return new MessageSendResult(MessageSendStatus.Success, dto, participantIds);
     }
 
-    public async Task<PagedMessagesDto?> GetMessagesAsync(Guid requesterId, Guid conversationId, int page = 1, int pageSize = 20)
+    public async Task<PagedMessagesDto?> GetMessagesAsync(int requesterId, Guid conversationId, int page = 1, int pageSize = 20)
     {
         bool isParticipant = await _conversations.IsParticipantAsync(conversationId, requesterId);
         if (!isParticipant) return null;

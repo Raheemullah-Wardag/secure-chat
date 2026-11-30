@@ -2,7 +2,7 @@ using SecureChat.Api.Models;
 
 namespace SecureChat.Api.DTOs;
 
-public record UserSummaryDto(Guid Id, string Username, string Email);
+public record UserSummaryDto(int Id, string Username, string Email);
 
 public record ConversationDto(
     Guid Id,
@@ -14,7 +14,7 @@ public record ConversationDto(
 public record MessageDto(
     Guid Id,
     Guid ConversationId,
-    Guid SenderId,
+    int SenderId,
     string SenderUsername,
     string Content,
     MessageType Type,

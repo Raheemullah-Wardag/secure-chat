@@ -4,8 +4,8 @@ namespace SecureChat.Api.Services;
 
 public interface IConversationService
 {
-    Task<ConversationDto?> GetOrCreateDirectConversationAsync(Guid currentUserId, Guid targetUserId);
-    Task<List<ConversationDto>> GetUserConversationsAsync(Guid userId);
-    Task<bool> IsParticipantAsync(Guid conversationId, Guid userId);
-    Task<List<Guid>> GetParticipantIdsAsync(Guid conversationId);
+    Task<ConversationDto?> GetOrCreateDirectConversationAsync(int currentUserId, int targetUserId);
+    Task<List<ConversationDto>> GetUserConversationsAsync(int userId);
+    Task<bool> IsParticipantAsync(Guid conversationId, int userId);
+    Task<List<int>> GetParticipantIdsAsync(Guid conversationId);
 }

@@ -111,6 +111,20 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo { Title = "SecureChat API", Version = "v1" });
+    options.TagActionsBy(apiDescription =>
+    {
+        string? controller = apiDescription.ActionDescriptor.RouteValues["controller"];
+        string category = controller switch
+        {
+            "Auth" => "Authentication",
+            "Conversations" => "Conversations",
+            "User" or "Users" => "Users",
+            _ => "Other"
+        };
+
+        return new[] { category };
+    });
+    options.OrderActionsBy(apiDescription => apiDescription.RelativePath);
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -187,7 +201,12 @@ using (var scope = app.Services.CreateScope())
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "SecureChat API v1");
+        options.RoutePrefix = "swagger";
+        options.DocExpansion(Swashbuckle.AspNetCore.SwaggerUI.DocExpansion.List);
+    });
 }
 
 app.UseHttpsRedirection();

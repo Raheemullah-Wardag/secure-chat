@@ -14,7 +14,7 @@ public class ConversationService : IConversationService
         _db = db;
     }
 
-    public async Task<ConversationDto?> GetOrCreateDirectConversationAsync(Guid currentUserId, Guid targetUserId)
+    public async Task<ConversationDto?> GetOrCreateDirectConversationAsync(int currentUserId, int targetUserId)
     {
         if (currentUserId == targetUserId) return null;
 
@@ -58,7 +58,7 @@ public class ConversationService : IConversationService
             .FirstAsync();
     }
 
-    public async Task<List<ConversationDto>> GetUserConversationsAsync(Guid userId)
+    public async Task<List<ConversationDto>> GetUserConversationsAsync(int userId)
     {
         return await _db.Conversations
             .Where(c => c.Participants.Any(p => p.UserId == userId))
@@ -72,13 +72,13 @@ public class ConversationService : IConversationService
             .ToListAsync();
     }
 
-    public Task<bool> IsParticipantAsync(Guid conversationId, Guid userId)
+    public Task<bool> IsParticipantAsync(Guid conversationId, int userId)
     {
         return _db.ConversationParticipants
             .AnyAsync(cp => cp.ConversationId == conversationId && cp.UserId == userId);
     }
 
-    public Task<List<Guid>> GetParticipantIdsAsync(Guid conversationId)
+    public Task<List<int>> GetParticipantIdsAsync(Guid conversationId)
     {
         return _db.ConversationParticipants
             .Where(cp => cp.ConversationId == conversationId)

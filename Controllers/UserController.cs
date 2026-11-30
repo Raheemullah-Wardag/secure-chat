@@ -22,7 +22,7 @@ public class UsersController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetOtherUsers()
     {
-        Guid me = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        int me = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         var users = await _db.Users
             .Where(u => u.Id != me)

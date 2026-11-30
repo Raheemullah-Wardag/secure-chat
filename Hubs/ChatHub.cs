@@ -19,7 +19,7 @@ public class ChatHub : Hub
 
     public async Task SendMessage(Guid conversationId, string content)
     {
-        Guid senderId = GetCurrentUserId();
+        int senderId = GetCurrentUserId();
         var result = await _messageService.SendMessageAsync(senderId, conversationId, content);
 
         if (result.Status != MessageSendStatus.Success || result.Message is null || result.ParticipantIds is null)
@@ -34,7 +34,7 @@ public class ChatHub : Hub
 
     public async Task Typing(Guid conversationId)
     {
-        Guid senderId = GetCurrentUserId();
+        int senderId = GetCurrentUserId();
         if (!await _conversationService.IsParticipantAsync(conversationId, senderId))
         {
             throw new HubException("Forbidden.");
@@ -50,10 +50,10 @@ public class ChatHub : Hub
         }
     }
 
-    private Guid GetCurrentUserId()
+    private int GetCurrentUserId()
     {
         string? raw = Context.UserIdentifier ?? Context.User?.FindFirstValue(ClaimTypes.NameIdentifier);
-        return Guid.TryParse(raw, out var id)
+        return int.TryParse(raw, out var id)
             ? id
             : throw new HubException("Invalid user identity.");
     }
