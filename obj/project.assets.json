@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "targets": {
     "net8.0": {
       "BCrypt.Net-Next/4.2.0": {
@@ -1963,11 +1963,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "F:\\Secure Chat\\SecureChat.Api\\SecureChat.Api.csproj",
+      "projectUniqueName": "F:\\Secure Chat\\SecureChat\\Securechat Backend\\SecureChat.Api\\SecureChat.Api.csproj",
       "projectName": "SecureChat.Api",
-      "projectPath": "F:\\Secure Chat\\SecureChat.Api\\SecureChat.Api.csproj",
+      "projectPath": "F:\\Secure Chat\\SecureChat\\Securechat Backend\\SecureChat.Api\\SecureChat.Api.csproj",
       "packagesPath": "C:\\Users\\Raheem\\.nuget\\packages\\",
-      "outputPath": "F:\\Secure Chat\\SecureChat.Api\\obj\\",
+      "outputPath": "F:\\Secure Chat\\SecureChat\\Securechat Backend\\SecureChat.Api\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\Raheem\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -1980,6 +1980,7 @@
       },
       "frameworks": {
         "net8.0": {
+          "framework": "net8.0",
           "targetAlias": "net8.0",
           "projectReferences": {}
         }
@@ -1993,10 +1994,12 @@
         "enableAudit": "true",
         "auditLevel": "low",
         "auditMode": "direct"
-      }
+      },
+      "SdkAnalysisLevel": "10.0.400"
     },
     "frameworks": {
       "net8.0": {
+        "framework": "net8.0",
         "targetAlias": "net8.0",
         "dependencies": {
           "BCrypt.Net-Next": {
@@ -2027,6 +2030,24 @@
         ],
         "assetTargetFallback": true,
         "warn": true,
+        "downloadDependencies": [
+          {
+            "name": "Microsoft.AspNetCore.App.Ref",
+            "version": "[8.0.34, 8.0.34]"
+          },
+          {
+            "name": "Microsoft.NETCore.App.Host.win-x64",
+            "version": "[8.0.34, 8.0.34]"
+          },
+          {
+            "name": "Microsoft.NETCore.App.Ref",
+            "version": "[8.0.34, 8.0.34]"
+          },
+          {
+            "name": "Microsoft.WindowsDesktop.App.Ref",
+            "version": "[8.0.34, 8.0.34]"
+          }
+        ],
         "frameworkReferences": {
           "Microsoft.AspNetCore.App": {
             "privateAssets": "none"
@@ -2035,7 +2056,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.420/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.404/PortableRuntimeIdentifierGraph.json"
       }
     }
   }

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SecureChat.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+72f25fd855d96aa06c55317c47023bc74712d6f2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+538de8a5e06113132585f6edf4db6780fbe55d3f")]
 [assembly: System.Reflection.AssemblyProductAttribute("SecureChat.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SecureChat.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
