@@ -18,7 +18,11 @@ public record MessageDto(
     string SenderUsername,
     string Content,
     MessageType Type,
-    DateTime SentAtUtc
+    DateTime SentAtUtc,
+    string? FileName = null,
+    long? FileSizeBytes = null,
+    string? ContentType = null,
+    Guid? TransferId = null
 );
 
 public record PagedMessagesDto(

@@ -8,10 +8,12 @@ using SecureChat.Api.Data;
 using SecureChat.Api.DSA;
 using SecureChat.Api.Hubs;
 using SecureChat.Api.Services;
+using SecureChat.Api.Swagger;
 
 var builder = WebApplication.CreateBuilder(args);
 string configuredUrls = builder.Configuration["urls"] ?? string.Empty;
-bool hasHttpsEndpoint = configuredUrls
+bool hasHttpsEndpoint = !string.IsNullOrWhiteSpace(builder.Configuration["https_port"]) ||
+    configuredUrls
     .Split(';', StringSplitOptions.RemoveEmptyEntries)
     .Any(url => Uri.TryCreate(url, UriKind.Absolute, out Uri? address) &&
                 address.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
@@ -33,7 +35,20 @@ builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
 
 builder.Services.AddSwaggerGen(options =>
 {
-    options.SwaggerDoc("v1", new OpenApiInfo { Title = "SecureChat API", Version = "v1" });
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "SecureChat API",
+        Version = "v1",
+        Description = """
+            JWT-authenticated account, conversation, message, presence, and WebRTC configuration APIs.
+
+            **SignalR hub:** connect to `/hubs/chat` with the bearer token. Hub methods are `SendMessage`,
+            `Typing`, `InitiateFileTransfer`, `SendWebRtcOffer`, `SendWebRtcAnswer`, `SendIceCandidate`,
+            and `CompleteP2PFileTransfer`. Client events include `ReceiveMessage`, `UserTyping`,
+            `UserPresenceChanged`, `ReceiveWebRtcOffer`, `ReceiveWebRtcAnswer`, and `ReceiveIceCandidate`.
+            A completed P2P transfer records file metadata only; file bytes travel directly between peers.
+            """
+    });
     options.TagActionsBy(apiDescription =>
     {
         string? controller = apiDescription.ActionDescriptor.RouteValues["controller"];
@@ -42,6 +57,7 @@ builder.Services.AddSwaggerGen(options =>
             "Auth" => "Authentication",
             "Conversations" => "Conversations",
             "User" or "Users" => "Users",
+            "WebRtc" => "WebRTC & Presence",
             _ => "Other"
         };
 
@@ -57,16 +73,7 @@ builder.Services.AddSwaggerGen(options =>
         In = ParameterLocation.Header,
         Description = "Enter your JWT token."
     });
-    options.AddSecurityRequirement(new OpenApiSecurityRequirement
-    {
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
-            },
-            Array.Empty<string>()
-        }
-    });
+    options.OperationFilter<AuthorizeOperationFilter>();
 });
 
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -74,6 +81,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // Module 1 + Module 2 Services
 builder.Services.AddSingleton<IRateLimiter, TokenBucketRateLimiter>();
+builder.Services.AddSingleton<IPresenceTracker, PresenceTracker>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IConversationService, ConversationService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
@@ -129,10 +137,13 @@ if (app.Environment.IsDevelopment())
         options.SwaggerEndpoint("/swagger/v1/swagger.json", "SecureChat API v1");
         options.RoutePrefix = "swagger";
         options.DocExpansion(Swashbuckle.AspNetCore.SwaggerUI.DocExpansion.List);
+        options.DisplayRequestDuration();
+        options.EnableDeepLinking();
+        options.EnableFilter();
     });
 }
 
-if (!app.Environment.IsDevelopment() || hasHttpsEndpoint)
+if (hasHttpsEndpoint)
 {
     app.UseHttpsRedirection();
 }

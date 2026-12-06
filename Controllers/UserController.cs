@@ -20,6 +20,8 @@ public class UsersController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType(typeof(List<UserSummaryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetOtherUsers()
     {
         int me = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);

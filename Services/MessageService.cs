@@ -91,6 +91,85 @@ public class MessageService : IMessageService
         return new MessageSendResult(MessageSendStatus.Success, dto, participantIds);
     }
 
+    public async Task<MessageSendResult> RecordP2PFileMessageAsync(
+        int senderId,
+        Guid conversationId,
+        Guid transferId,
+        string fileName,
+        long fileSizeBytes,
+        string contentType)
+    {
+        var limit = _rateLimiter.AllowRequest("chat:file", senderId.ToString(), ChatRatePolicy);
+        if (!limit.Allowed)
+        {
+            return new MessageSendResult(
+                MessageSendStatus.RateLimited,
+                ErrorMessage: $"File message rate limit exceeded. Try again in {limit.RetryAfterSeconds}s.",
+                RetryAfterSeconds: limit.RetryAfterSeconds
+            );
+        }
+
+        string cleanedFileName = fileName?.Trim() ?? string.Empty;
+        string cleanedContentType = contentType?.Trim() ?? string.Empty;
+        if (transferId == Guid.Empty || fileSizeBytes <= 0 || fileSizeBytes > 100_000_000 ||
+            cleanedFileName.Length is 0 or > 255 ||
+            cleanedFileName.Any(char.IsControl) ||
+            cleanedContentType.Length is 0 or > 120)
+        {
+            return new MessageSendResult(
+                MessageSendStatus.InvalidInput,
+                ErrorMessage: "File metadata is invalid."
+            );
+        }
+
+        bool isParticipant = await _conversations.IsParticipantAsync(conversationId, senderId);
+        if (!isParticipant)
+        {
+            return new MessageSendResult(
+                MessageSendStatus.Forbidden,
+                ErrorMessage: "You are not a participant in this conversation."
+            );
+        }
+
+        var message = new Message
+        {
+            ConversationId = conversationId,
+            SenderId = senderId,
+            Content = cleanedFileName,
+            Type = MessageType.File,
+            FileName = cleanedFileName,
+            FileSizeBytes = fileSizeBytes,
+            ContentType = cleanedContentType,
+            TransferId = transferId,
+            SentAtUtc = DateTime.UtcNow
+        };
+
+        _db.Messages.Add(message);
+        await _db.SaveChangesAsync();
+
+        string senderUsername = await _db.Users
+            .Where(user => user.Id == senderId)
+            .Select(user => user.Username)
+            .FirstAsync();
+        List<int> participantIds = await _conversations.GetParticipantIdsAsync(conversationId);
+
+        var dto = new MessageDto(
+            message.Id,
+            message.ConversationId,
+            message.SenderId,
+            senderUsername,
+            message.Content,
+            message.Type,
+            message.SentAtUtc,
+            message.FileName,
+            message.FileSizeBytes,
+            message.ContentType,
+            message.TransferId
+        );
+
+        return new MessageSendResult(MessageSendStatus.Success, dto, participantIds);
+    }
+
     public async Task<PagedMessagesDto?> GetMessagesAsync(int requesterId, Guid conversationId, int page = 1, int pageSize = 20)
     {
         bool isParticipant = await _conversations.IsParticipantAsync(conversationId, requesterId);
@@ -107,14 +186,18 @@ public class MessageService : IMessageService
             .OrderByDescending(m => m.SentAtUtc)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(m => new MessageDto(
+          .Select(m => new MessageDto(
                 m.Id,
                 m.ConversationId,
                 m.SenderId,
                 m.Sender.Username,
                 m.Content,
                 m.Type,
-                m.SentAtUtc
+                m.SentAtUtc,
+                m.FileName,
+                m.FileSizeBytes,
+                m.ContentType,
+                m.TransferId
             ))
             .ToListAsync();
 

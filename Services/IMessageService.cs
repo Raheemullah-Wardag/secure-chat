@@ -21,5 +21,12 @@ public record MessageSendResult(
 public interface IMessageService
 {
     Task<MessageSendResult> SendMessageAsync(int senderId, Guid conversationId, string content);
+    Task<MessageSendResult> RecordP2PFileMessageAsync(
+        int senderId,
+        Guid conversationId,
+        Guid transferId,
+        string fileName,
+        long fileSizeBytes,
+        string contentType);
     Task<PagedMessagesDto?> GetMessagesAsync(int requesterId, Guid conversationId, int page = 1, int pageSize = 20);
 }

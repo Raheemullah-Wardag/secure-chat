@@ -5,7 +5,7 @@ namespace SecureChat.Api.Models;
 public enum MessageType
 {
     Text = 0,
-    File = 1 // Ready for Module 3 (WebRTC) & Module 4 (S3 fallback)
+    File = 1
 }
 
 public class Message
@@ -22,6 +22,14 @@ public class Message
     public string Content { get; set; } = string.Empty;
 
     public MessageType Type { get; set; } = MessageType.Text;
+
+    // Optional metadata for File messages (Module 3 P2P & Module 4 Fallback)
+    [MaxLength(255)]
+    public string? FileName { get; set; }
+    public long? FileSizeBytes { get; set; }
+    [MaxLength(120)]
+    public string? ContentType { get; set; }
+    public Guid? TransferId { get; set; }
 
     public DateTime SentAtUtc { get; set; } = DateTime.UtcNow;
 }

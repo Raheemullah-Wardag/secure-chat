@@ -20,6 +20,9 @@ public class ConversationsController : ControllerBase
     }
 
     [HttpPost("direct/{targetUserId:int}")]
+    [ProducesResponseType(typeof(SecureChat.Api.DTOs.ConversationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetOrCreateDirect(int targetUserId)
     {
         int currentUserId = GetCurrentUserId();
@@ -32,6 +35,8 @@ public class ConversationsController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType(typeof(List<SecureChat.Api.DTOs.ConversationDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetMyConversations()
     {
         var list = await _conversations.GetUserConversationsAsync(GetCurrentUserId());
@@ -39,6 +44,9 @@ public class ConversationsController : ControllerBase
     }
 
     [HttpGet("{conversationId:guid}/messages")]
+    [ProducesResponseType(typeof(SecureChat.Api.DTOs.PagedMessagesDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetMessages(Guid conversationId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
     {
         var result = await _messages.GetMessagesAsync(GetCurrentUserId(), conversationId, page, pageSize);
