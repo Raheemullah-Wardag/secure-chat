@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "F:\\Secure Chat\\SecureChat\\Securechat Backend\\SecureChat.Api\\SecureChat.Api.csproj": {}
+    "F:\\Secure Chat\\SecureChat\\Securechat-Backend\\SecureChat.Api\\SecureChat.Api.csproj": {}
   },
   "projects": {
-    "F:\\Secure Chat\\SecureChat\\Securechat Backend\\SecureChat.Api\\SecureChat.Api.csproj": {
+    "F:\\Secure Chat\\SecureChat\\Securechat-Backend\\SecureChat.Api\\SecureChat.Api.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "F:\\Secure Chat\\SecureChat\\Securechat Backend\\SecureChat.Api\\SecureChat.Api.csproj",
+        "projectUniqueName": "F:\\Secure Chat\\SecureChat\\Securechat-Backend\\SecureChat.Api\\SecureChat.Api.csproj",
         "projectName": "SecureChat.Api",
-        "projectPath": "F:\\Secure Chat\\SecureChat\\Securechat Backend\\SecureChat.Api\\SecureChat.Api.csproj",
+        "projectPath": "F:\\Secure Chat\\SecureChat\\Securechat-Backend\\SecureChat.Api\\SecureChat.Api.csproj",
         "packagesPath": "C:\\Users\\Raheem\\.nuget\\packages\\",
-        "outputPath": "F:\\Secure Chat\\SecureChat\\Securechat Backend\\SecureChat.Api\\obj\\",
+        "outputPath": "F:\\Secure Chat\\SecureChat\\Securechat-Backend\\SecureChat.Api\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Raheem\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -49,6 +49,10 @@
             "BCrypt.Net-Next": {
               "target": "Package",
               "version": "[4.2.0, )"
+            },
+            "DotNetEnv": {
+              "target": "Package",
+              "version": "[3.2.0, )"
             },
             "Microsoft.AspNetCore.Authentication.JwtBearer": {
               "target": "Package",

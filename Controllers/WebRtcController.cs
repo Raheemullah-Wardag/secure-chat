@@ -25,7 +25,10 @@ public class WebRtcController : ControllerBase
     public IActionResult GetIceServers()
     {
         var servers = _config.GetSection("WebRtc:IceServers").Get<List<IceServerDto>>()
-            ?? new List<IceServerDto> { new(new[] { "stun:stun.l.google.com:19302" }) };
+            ?? new List<IceServerDto>
+            {
+                new IceServerDto { Urls = new[] { "stun:stun.l.google.com:19302" } }
+            };
 
         return Ok(servers);
     }

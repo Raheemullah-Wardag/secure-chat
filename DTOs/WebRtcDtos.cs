@@ -28,6 +28,11 @@ public record WebRtcIceCandidatePayload(
     string CandidateJson
 );
 
-public record IceServerDto(string[] Urls, string? Username = null, string? Credential = null);
+public class IceServerDto
+{
+    public string[] Urls { get; set; } = Array.Empty<string>();
+    public string? Username { get; set; }
+    public string? Credential { get; set; }
+}
 
 public record UserPresenceDto(int UserId, bool IsOnline);

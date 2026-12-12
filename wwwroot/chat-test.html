@@ -13,7 +13,7 @@
     button.secondary { background: #475569; }
     button.green { background: #059669; }
     #messages { height: 240px; overflow-y: auto; border: 1px solid #e2e8f0; padding: 10px; background: #fcfcfd; border-radius: 6px; }
-    #rtcLog { height: 110px; overflow-y: auto; border: 1px solid #cbd5e1; padding: 8px; background: #0f172a; color: #a7f3d0; font-family: monospace; font-size: 12px; border-radius: 6px; }
+    #rtcLog { height: 120px; overflow-y: auto; border: 1px solid #cbd5e1; padding: 8px; background: #0f172a; color: #a7f3d0; font-family: monospace; font-size: 12px; border-radius: 6px; }
     .msg { margin: 6px 0; padding: 6px 10px; border-radius: 6px; background: #e2e8f0; }
     .msg.mine { background: #dbeafe; text-align: right; }
     .msg.file { background: #fef3c7; border: 1px solid #f59e0b; }
@@ -72,15 +72,15 @@
     let me = null;
     let connection = null;
     let activeConversationId = null;
-    let targetUserId = null;
+    let targetUserId = null; // Must be a Number because backend UserId is int
     let iceConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
-    // Per-transfer WebRTC state
     const peerConnections = {};
     const pendingIce = {};
 
     function logRtc(text) {
       const el = document.getElementById('rtcLog');
+      if (!el) return;
       el.innerHTML += `<div>[${new Date().toLocaleTimeString()}] ${text}</div>`;
       el.scrollTop = el.scrollHeight;
     }
@@ -117,14 +117,22 @@
         return;
       }
       jwt = data.token;
-      me = { id: data.userId, username: data.username };
-      document.getElementById('authStatus').innerText = `Logged in as ${me.username} (${me.id})`;
+      me = { id: Number(data.userId), username: data.username };
+      document.getElementById('authStatus').innerText = `Logged in as ${me.username} (ID: ${me.id})`;
 
-      // Fetch ICE/STUN servers from backend
+      // Fetch STUN + TURN servers (with username & credential) from backend
       const iceRes = await fetch('/api/webrtc/ice-servers', { headers: { Authorization: `Bearer ${jwt}` } });
       if (iceRes.ok) {
         const list = await iceRes.json();
-        iceConfig = { iceServers: list.map(s => ({ urls: s.urls })) };
+        iceConfig = {
+          iceServers: list.map(s => {
+            const entry = { urls: s.urls };
+            if (s.username) entry.username = s.username;
+            if (s.credential) entry.credential = s.credential;
+            return entry;
+          })
+        };
+        logRtc(`Loaded ${iceConfig.iceServers.length} ICE server config(s)`);
       }
 
       await connectHub();
@@ -153,14 +161,13 @@
         logRtc(`Presence: user ${p.userId} is now ${p.isOnline ? 'ONLINE' : 'OFFLINE'}`);
       });
 
-      // --- WebRTC Signaling Handlers ---
       connection.on('ReceiveWebRtcOffer', async payload => {
         logRtc(`Received SDP Offer for transfer ${payload.transferId}`);
         const pc = createPeerConnection(payload.conversationId, payload.senderId, payload.transferId);
         peerConnections[payload.transferId] = pc;
         pendingIce[payload.transferId] = [];
 
-        pc.ondatachannel = event => setupReceiveDataChannel(event.channel, payload.transferId);
+        pc.ondatachannel = event => setupReceiveDataChannel(event.channel);
 
         await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(payload.sdpOffer)));
         await flushPendingIce(payload.transferId, pc);
@@ -168,7 +175,7 @@
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
         await connection.invoke('SendWebRtcAnswer', payload.conversationId, payload.senderId, payload.transferId, JSON.stringify(answer));
-        logRtc(`Sent SDP Answer back to sender`);
+        logRtc('Sent SDP Answer back to sender');
       });
 
       connection.on('ReceiveWebRtcAnswer', async payload => {
@@ -198,7 +205,7 @@
       const pc = new RTCPeerConnection(iceConfig);
       pc.onicecandidate = event => {
         if (event.candidate) {
-          connection.invoke('SendIceCandidate', conversationId, peerId, transferId, JSON.stringify(event.candidate));
+          connection.invoke('SendIceCandidate', conversationId, Number(peerId), transferId, JSON.stringify(event.candidate));
         }
       };
       pc.onconnectionstatechange = () => logRtc(`WebRTC state [${transferId.slice(0, 6)}]: ${pc.connectionState}`);
@@ -222,7 +229,7 @@
       const init = await connection.invoke(
         'InitiateFileTransfer',
         activeConversationId,
-        targetUserId,
+        Number(targetUserId),
         file.name,
         file.size,
         file.type || 'application/octet-stream'
@@ -245,38 +252,49 @@
       dc.binaryType = 'arraybuffer';
 
       dc.onopen = async () => {
-        logRtc(`RTCDataChannel OPEN! Streaming ${file.name} (${file.size} bytes) directly P2P...`);
+        logRtc(`RTCDataChannel OPEN! Streaming ${file.name} (${file.size} bytes)...`);
         document.getElementById('p2pStatus').innerText = `Sending ${file.name} P2P...`;
 
         dc.send(JSON.stringify({ type: 'meta', name: file.name, size: file.size, mime: file.type || 'application/octet-stream' }));
 
-        const chunkSize = 16384; // 16 KB
+        const CHUNK_SIZE = 65536;         // 64 KB chunks
+        const MAX_BUFFERED = 1024 * 1024; // 1 MB buffer window
+        dc.bufferedAmountLowThreshold = 262144;
+
+        const buffer = await file.arrayBuffer();
         let offset = 0;
-        while (offset < file.size) {
-          if (dc.bufferedAmount > 65536) {
-            await new Promise(r => setTimeout(r, 10));
-            continue;
+
+        const sendNext = async () => {
+          while (offset < buffer.byteLength) {
+            if (dc.bufferedAmount > MAX_BUFFERED) {
+              dc.onbufferedamountlow = () => {
+                dc.onbufferedamountlow = null;
+                sendNext();
+              };
+              return;
+            }
+            const end = Math.min(offset + CHUNK_SIZE, buffer.byteLength);
+            dc.send(buffer.slice(offset, end));
+            offset = end;
+            document.getElementById('p2pStatus').innerText = `Sending P2P: ${Math.round((offset / buffer.byteLength) * 100)}%`;
           }
-          const slice = await file.slice(offset, offset + chunkSize).arrayBuffer();
-          dc.send(slice);
-          offset += slice.byteLength;
-          document.getElementById('p2pStatus').innerText = `Sending P2P: ${Math.round((offset / file.size) * 100)}%`;
-        }
 
-        dc.send(JSON.stringify({ type: 'eof' }));
-        document.getElementById('p2pStatus').innerText = `Sent ${file.name} via WebRTC P2P!`;
-        logRtc(`P2P transfer complete. Recording metadata in chat history...`);
+          dc.send(JSON.stringify({ type: 'eof' }));
+          document.getElementById('p2pStatus').innerText = `Sent ${file.name} via WebRTC P2P!`;
+          logRtc('P2P transfer complete. Recording metadata in chat history...');
+          await connection.invoke('CompleteP2PFileTransfer', activeConversationId, file.name, file.size, file.type || 'application/octet-stream');
+        };
 
-        await connection.invoke('CompleteP2PFileTransfer', activeConversationId, file.name, file.size, file.type || 'application/octet-stream');
+        await sendNext();
       };
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await connection.invoke('SendWebRtcOffer', activeConversationId, targetUserId, transferId, JSON.stringify(offer));
-      logRtc(`Sent SDP Offer via SignalR`);
+      await connection.invoke('SendWebRtcOffer', activeConversationId, Number(targetUserId), transferId, JSON.stringify(offer));
+      logRtc('Sent SDP Offer via SignalR');
     }
 
-    function setupReceiveDataChannel(dc, transferId) {
+    function setupReceiveDataChannel(dc) {
       dc.binaryType = 'arraybuffer';
       let meta = null;
       const chunks = [];
@@ -318,7 +336,7 @@
     }
 
     async function startChat() {
-      targetUserId = document.getElementById('userSelect').value;
+      targetUserId = Number(document.getElementById('userSelect').value);
       const res = await fetch(`/api/conversations/direct/${targetUserId}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${jwt}` }
@@ -341,7 +359,7 @@
     function appendMessage(m) {
       const box = document.getElementById('messages');
       const div = document.createElement('div');
-      div.className = 'msg' + (m.senderId === me.id ? ' mine' : '') + (m.type === 1 ? ' file' : '');
+      div.className = 'msg' + (Number(m.senderId) === me.id ? ' mine' : '') + (m.type === 1 ? ' file' : '');
       div.innerHTML = `<strong>${m.senderUsername}:</strong> ${m.content}<div class="meta">${new Date(m.sentAtUtc).toLocaleTimeString()}</div>`;
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;

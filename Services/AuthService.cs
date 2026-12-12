@@ -19,7 +19,7 @@ public class AuthService : IAuthService
     // Small bucket capacity for AuthService to prevent brute-force attacks:
     // Max 5 burst attempts, refills 1 token every 12 seconds (~5 attempts/min).
     private static readonly RateLimitPolicy AuthRatePolicy = new(
-        Capacity: 5,
+        Capacity: 4,
         RefillTokensPerSecond: 1.0 / 12.0
     );
 

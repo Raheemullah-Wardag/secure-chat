@@ -9,6 +9,9 @@ using SecureChat.Api.DSA;
 using SecureChat.Api.Hubs;
 using SecureChat.Api.Services;
 using SecureChat.Api.Swagger;
+DotNetEnv.Env.Load();
+
+
 
 var builder = WebApplication.CreateBuilder(args);
 string configuredUrls = builder.Configuration["urls"] ?? string.Empty;
@@ -42,11 +45,49 @@ builder.Services.AddSwaggerGen(options =>
         Description = """
             JWT-authenticated account, conversation, message, presence, and WebRTC configuration APIs.
 
-            **SignalR hub:** connect to `/hubs/chat` with the bearer token. Hub methods are `SendMessage`,
-            `Typing`, `InitiateFileTransfer`, `SendWebRtcOffer`, `SendWebRtcAnswer`, `SendIceCandidate`,
-            and `CompleteP2PFileTransfer`. Client events include `ReceiveMessage`, `UserTyping`,
-            `UserPresenceChanged`, `ReceiveWebRtcOffer`, `ReceiveWebRtcAnswer`, and `ReceiveIceCandidate`.
-            A completed P2P transfer records file metadata only; file bytes travel directly between peers.
+            ## P2P file transfer (SignalR)
+
+            The file-transfer operations are methods on the authenticated SignalR hub, not HTTP endpoints.
+            They therefore cannot be invoked with Swagger's **Try it out**. Connect to `/hubs/chat` with the
+            JWT access token, then invoke the hub methods below. For browser clients, pass the token using
+            SignalR's `accessTokenFactory`.
+
+            ### Hub methods
+
+            | Method | Arguments, in order | Result |
+            | --- | --- | --- |
+            | `InitiateFileTransfer` | `conversationId` (UUID), `targetUserId` (integer), `fileName` (string), `fileSizeBytes` (integer, 1-100000000), `contentType` (string) | `{ accepted, transferId, peerOnline, reason }` |
+            | `SendWebRtcOffer` | `conversationId` (UUID), `targetUserId` (integer), `transferId` (UUID), `sdpOffer` (string) | No result |
+            | `SendWebRtcAnswer` | `conversationId` (UUID), `targetUserId` (integer), `transferId` (UUID), `sdpAnswer` (string) | No result |
+            | `SendIceCandidate` | `conversationId` (UUID), `targetUserId` (integer), `transferId` (UUID), `candidateJson` (JSON string) | No result |
+            | `CompleteP2PFileTransfer` | `conversationId` (UUID), `transferId` (UUID), `fileName` (string), `fileSizeBytes` (integer), `contentType` (string) | No result; broadcasts the recorded file message |
+
+            A transfer is rejected when the recipient is offline or metadata is invalid. Both users must be
+            participants in the conversation. File bytes do **not** pass through this API or the hub; after
+            signaling, peers exchange chunks over a WebRTC data channel. Completion stores the file metadata
+            in chat history, not the file contents.
+
+            ### Hub events received by clients
+
+            - `ReceiveWebRtcOffer`: `{ conversationId, senderId, transferId, sdpOffer }`
+            - `ReceiveWebRtcAnswer`: `{ conversationId, senderId, transferId, sdpAnswer }`
+            - `ReceiveIceCandidate`: `{ conversationId, senderId, transferId, candidateJson }`
+            - `ReceiveMessage`: the normal message object; completed file messages have `type: File` and include
+              `fileName`, `fileSizeBytes`, `contentType`, and `transferId`.
+            - `UserPresenceChanged`: `{ userId, isOnline }`
+
+            ### Related HTTP endpoints
+
+            These can be tested here with **Try it out** and a bearer token: `GET /api/WebRtc/ice-servers`
+            returns the STUN/TURN configuration; `GET /api/WebRtc/presence` returns online user IDs;
+            `GET /api/WebRtc/presence/{userId}` checks one user's status.
+
+            ### Testing an actual P2P transfer
+
+            Swagger cannot act as both WebRTC peers. Use the frontend in two separate browser sessions, sign
+            in as two users who share a conversation, ensure both are online, and send a file from one session.
+            Confirm the recipient receives it and can download it. Both sessions must be able to establish a
+            WebRTC connection; networks that block direct connectivity may require a TURN server.
             """
     });
     options.TagActionsBy(apiDescription =>
