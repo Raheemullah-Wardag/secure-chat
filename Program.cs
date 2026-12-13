@@ -1,5 +1,6 @@
 
 using System.Text;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -8,12 +9,19 @@ using SecureChat.Api.Data;
 using SecureChat.Api.DSA;
 using SecureChat.Api.Hubs;
 using SecureChat.Api.Services;
+using SecureChat.Api.Services.Email;
+using SecureChat.Api.Services.Storage;
 using SecureChat.Api.Swagger;
+using SecureChat.Api.Workers;
 DotNetEnv.Env.Load();
 
 
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 524_288_000;
+});
 string configuredUrls = builder.Configuration["urls"] ?? string.Empty;
 bool hasHttpsEndpoint = !string.IsNullOrWhiteSpace(builder.Configuration["https_port"]) ||
     configuredUrls
@@ -78,9 +86,16 @@ builder.Services.AddSwaggerGen(options =>
 
             ### Related HTTP endpoints
 
-            These can be tested here with **Try it out** and a bearer token: `GET /api/WebRtc/ice-servers`
-            returns the STUN/TURN configuration; `GET /api/WebRtc/presence` returns online user IDs;
-            `GET /api/WebRtc/presence/{userId}` checks one user's status.
+            These can be tested here with **Try it out** and a bearer token:
+
+            - `POST /api/Files/upload` uploads a multipart fallback file, creates a file message, and sends
+              offline email notifications. `ttlMinutes` is optional (1-10080); omit it to use the configured
+              `Storage:DefaultTtlMinutes`.
+            - `GET /api/Files/{fileId}/download` downloads a stored file if the requester participates in the
+              conversation and the file has not expired.
+            - `GET /api/WebRtc/ice-servers` returns the STUN/TURN configuration.
+            - `GET /api/WebRtc/presence` returns online user IDs.
+            - `GET /api/WebRtc/presence/{userId}` checks one user's status.
 
             ### Testing an actual P2P transfer
 
@@ -99,6 +114,7 @@ builder.Services.AddSwaggerGen(options =>
             "Conversations" => "Conversations",
             "User" or "Users" => "Users",
             "WebRtc" => "WebRTC & Presence",
+            "Files" => "Fallback File Storage",
             _ => "Other"
         };
 
@@ -126,6 +142,12 @@ builder.Services.AddSingleton<IPresenceTracker, PresenceTracker>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IConversationService, ConversationService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
+
+// Module 4 fallback storage services
+builder.Services.AddSingleton<IStorageClient, S3CompatibleStorageClient>();
+builder.Services.AddScoped<IEmailService, MailKitEmailService>();
+builder.Services.AddScoped<IFileService, FileService>();
+builder.Services.AddHostedService<ExpiryWorker>();
 
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 byte[] keyBytes = Encoding.UTF8.GetBytes(jwtSettings["Key"]!);

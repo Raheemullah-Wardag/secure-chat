@@ -22,7 +22,9 @@ public record MessageDto(
     string? FileName = null,
     long? FileSizeBytes = null,
     string? ContentType = null,
-    Guid? TransferId = null
+    Guid? TransferId = null,
+    Guid? StoredFileId = null,
+    DateTime? FileExpiresAtUtc = null
 );
 
 public record PagedMessagesDto(

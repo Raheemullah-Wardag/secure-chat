@@ -29,6 +29,8 @@ public class Message
     public long? FileSizeBytes { get; set; }
     [MaxLength(120)]
     public string? ContentType { get; set; }
+    public Guid? StoredFileId { get; set; }
+    public DateTime? FileExpiresAtUtc { get; set; }
     public Guid? TransferId { get; set; }
 
     public DateTime SentAtUtc { get; set; } = DateTime.UtcNow;

@@ -1,26 +1,3 @@
-// using Microsoft.EntityFrameworkCore;
-// using SecureChat.Api.Models;
-
-// namespace SecureChat.Api.Data;
-
-// public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
-// {
-//     public DbSet<User> Users => Set<User>();
-
-//     protected override void OnModelCreating(ModelBuilder modelBuilder)
-//     {
-//         modelBuilder.Entity<User>(entity =>
-//         {
-//             entity.HasKey(user => user.Id);
-//             entity.HasIndex(user => user.Username).IsUnique();
-//             entity.HasIndex(user => user.Email).IsUnique();
-//             entity.Property(user => user.Username).IsRequired().HasMaxLength(50);
-//             entity.Property(user => user.Email).IsRequired().HasMaxLength(254);
-//             entity.Property(user => user.PasswordHash).IsRequired();
-//             entity.Property(user => user.Role).IsRequired().HasMaxLength(50);
-//         });
-//     }
-// }
 
 
 using Microsoft.EntityFrameworkCore;
@@ -36,7 +13,7 @@ public class AppDbContext : DbContext
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ConversationParticipant> ConversationParticipants => Set<ConversationParticipant>();
     public DbSet<Message> Messages => Set<Message>();
-
+public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -74,6 +51,18 @@ public class AppDbContext : DbContext
             entity.HasOne(m => m.Sender)
                 .WithMany()
                 .HasForeignKey(m => m.SenderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<StoredFile>(entity =>
+        {
+            entity.HasIndex(f => new { f.IsExpired, f.ExpiresAtUtc });
+            entity.HasOne(f => f.Conversation)
+                .WithMany()
+                .HasForeignKey(f => f.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(f => f.Uploader)
+                .WithMany()
+                .HasForeignKey(f => f.UploaderId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

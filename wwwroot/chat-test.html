@@ -60,7 +60,10 @@
   <div class="card">
     <h3>4. Direct P2P File Transfer via WebRTC (Module 3)</h3>
     <input type="file" id="fileInput" />
+    <input id="fallbackTtl" type="number" min="1" max="10080" value="1440" title="Fallback TTL in minutes" />
+    <span class="meta">Fallback TTL (minutes)</span>
     <button class="green" onclick="sendFileP2P()">Send File P2P</button>
+    <button class="secondary" onclick="uploadFallbackManually()">Test Stored Fallback Upload</button>
     <div id="p2pStatus" class="status"></div>
     <div id="downloadArea" style="margin:6px 0;"></div>
     <div class="meta">Signaling &amp; DataChannel Log:</div>
@@ -77,6 +80,7 @@
 
     const peerConnections = {};
     const pendingIce = {};
+    const fallbackStarted = new Set();
 
     function logRtc(text) {
       const el = document.getElementById('rtcLog');
@@ -167,7 +171,7 @@
         peerConnections[payload.transferId] = pc;
         pendingIce[payload.transferId] = [];
 
-        pc.ondatachannel = event => setupReceiveDataChannel(event.channel);
+        pc.ondatachannel = event => setupReceiveDataChannel(event.channel, payload.transferId);
 
         await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(payload.sdpOffer)));
         await flushPendingIce(payload.transferId, pc);
@@ -201,14 +205,19 @@
       document.getElementById('wsStatus').innerText = 'Connected via SignalR';
     }
 
-    function createPeerConnection(conversationId, peerId, transferId) {
+    function createPeerConnection(conversationId, peerId, transferId, fallbackFile = null) {
       const pc = new RTCPeerConnection(iceConfig);
       pc.onicecandidate = event => {
         if (event.candidate) {
           connection.invoke('SendIceCandidate', conversationId, Number(peerId), transferId, JSON.stringify(event.candidate));
         }
       };
-      pc.onconnectionstatechange = () => logRtc(`WebRTC state [${transferId.slice(0, 6)}]: ${pc.connectionState}`);
+      pc.onconnectionstatechange = () => {
+        logRtc(`WebRTC state [${transferId.slice(0, 6)}]: ${pc.connectionState}`);
+        if (pc.connectionState === 'failed' && fallbackFile) {
+          fallbackToStoredFile(fallbackFile, 'WebRTC connection failed');
+        }
+      };
       return pc;
     }
 
@@ -226,75 +235,103 @@
       }
 
       document.getElementById('p2pStatus').innerText = 'Checking recipient presence...';
-      const init = await connection.invoke(
-        'InitiateFileTransfer',
-        activeConversationId,
-        Number(targetUserId),
-        file.name,
-        file.size,
-        file.type || 'application/octet-stream'
-      );
+      let init;
+      try {
+        init = await connection.invoke(
+          'InitiateFileTransfer',
+          activeConversationId,
+          Number(targetUserId),
+          file.name,
+          file.size,
+          file.type || 'application/octet-stream'
+        );
+      } catch (error) {
+        await fallbackToStoredFile(file, error.message || 'Unable to initiate P2P');
+        return;
+      }
 
       if (!init.accepted) {
-        document.getElementById('p2pStatus').innerText = `P2P Skipped: ${init.reason}`;
         logRtc(`Transfer rejected: ${init.reason}`);
+        await fallbackToStoredFile(file, init.reason);
         return;
       }
 
       const transferId = init.transferId;
       logRtc(`Peer is ONLINE. Starting WebRTC P2P transfer ${transferId}`);
 
-      const pc = createPeerConnection(activeConversationId, targetUserId, transferId);
+      const pc = createPeerConnection(activeConversationId, targetUserId, transferId, file);
       peerConnections[transferId] = pc;
       pendingIce[transferId] = [];
 
       const dc = pc.createDataChannel('file-transfer');
       dc.binaryType = 'arraybuffer';
+      let p2pCompleted = false;
 
       dc.onopen = async () => {
-        logRtc(`RTCDataChannel OPEN! Streaming ${file.name} (${file.size} bytes)...`);
-        document.getElementById('p2pStatus').innerText = `Sending ${file.name} P2P...`;
+        try {
+          logRtc(`RTCDataChannel OPEN! Streaming ${file.name} (${file.size} bytes)...`);
+          document.getElementById('p2pStatus').innerText = `Sending ${file.name} P2P...`;
 
-        dc.send(JSON.stringify({ type: 'meta', name: file.name, size: file.size, mime: file.type || 'application/octet-stream' }));
+          dc.send(JSON.stringify({ type: 'meta', name: file.name, size: file.size, mime: file.type || 'application/octet-stream' }));
 
-        const CHUNK_SIZE = 65536;         // 64 KB chunks
-        const MAX_BUFFERED = 1024 * 1024; // 1 MB buffer window
-        dc.bufferedAmountLowThreshold = 262144;
+          const CHUNK_SIZE = 65536;         // 64 KB chunks
+          const MAX_BUFFERED = 1024 * 1024; // 1 MB buffer window
+          dc.bufferedAmountLowThreshold = 262144;
 
-        const buffer = await file.arrayBuffer();
-        let offset = 0;
+          const buffer = await file.arrayBuffer();
+          let offset = 0;
 
-        const sendNext = async () => {
-          while (offset < buffer.byteLength) {
-            if (dc.bufferedAmount > MAX_BUFFERED) {
-              dc.onbufferedamountlow = () => {
-                dc.onbufferedamountlow = null;
-                sendNext();
-              };
-              return;
+          const sendNext = async () => {
+            while (offset < buffer.byteLength) {
+              if (dc.bufferedAmount > MAX_BUFFERED) {
+                dc.onbufferedamountlow = () => {
+                  dc.onbufferedamountlow = null;
+                  sendNext();
+                };
+                return;
+              }
+              const end = Math.min(offset + CHUNK_SIZE, buffer.byteLength);
+              dc.send(buffer.slice(offset, end));
+              offset = end;
+              document.getElementById('p2pStatus').innerText = `Sending P2P: ${Math.round((offset / buffer.byteLength) * 100)}%`;
             }
-            const end = Math.min(offset + CHUNK_SIZE, buffer.byteLength);
-            dc.send(buffer.slice(offset, end));
-            offset = end;
-            document.getElementById('p2pStatus').innerText = `Sending P2P: ${Math.round((offset / buffer.byteLength) * 100)}%`;
-          }
 
-          dc.send(JSON.stringify({ type: 'eof' }));
-          document.getElementById('p2pStatus').innerText = `Sent ${file.name} via WebRTC P2P!`;
-          logRtc('P2P transfer complete. Recording metadata in chat history...');
-          await connection.invoke('CompleteP2PFileTransfer', activeConversationId, file.name, file.size, file.type || 'application/octet-stream');
-        };
+            dc.send(JSON.stringify({ type: 'eof' }));
+            p2pCompleted = true;
+            document.getElementById('p2pStatus').innerText = `Sent ${file.name} via WebRTC P2P!`;
+            logRtc('P2P transfer complete. Recording metadata in chat history...');
+            await connection.invoke(
+              'CompleteP2PFileTransfer',
+              activeConversationId,
+              transferId,
+              file.name,
+              file.size,
+              file.type || 'application/octet-stream'
+            );
+          };
 
-        await sendNext();
+          await sendNext();
+        } catch (error) {
+          await fallbackToStoredFile(file, error.message || 'P2P transfer failed');
+        }
       };
 
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await connection.invoke('SendWebRtcOffer', activeConversationId, Number(targetUserId), transferId, JSON.stringify(offer));
-      logRtc('Sent SDP Offer via SignalR');
+      dc.onerror = () => fallbackToStoredFile(file, 'RTCDataChannel error');
+      dc.onclose = () => {
+        if (!p2pCompleted) fallbackToStoredFile(file, 'RTCDataChannel closed before completion');
+      };
+
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await connection.invoke('SendWebRtcOffer', activeConversationId, Number(targetUserId), transferId, JSON.stringify(offer));
+        logRtc('Sent SDP Offer via SignalR');
+      } catch (error) {
+        await fallbackToStoredFile(file, error.message || 'Unable to start P2P');
+      }
     }
 
-    function setupReceiveDataChannel(dc) {
+    function setupReceiveDataChannel(dc, transferId) {
       dc.binaryType = 'arraybuffer';
       let meta = null;
       const chunks = [];
@@ -309,12 +346,7 @@
           } else if (msg.type === 'eof') {
             const blob = new Blob(chunks, { type: meta.mime });
             const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = meta.name;
-            link.innerText = `Download P2P File: ${meta.name} (${Math.round(meta.size / 1024)} KB)`;
-            link.style.display = 'block';
-            document.getElementById('downloadArea').appendChild(link);
+            addP2PDownloadLink(url, meta.name, meta.size, transferId);
             document.getElementById('p2pStatus').innerText = `Received ${meta.name} directly P2P!`;
             logRtc(`Finished receiving ${meta.name} over RTCDataChannel (0 bytes touched server!)`);
           }
@@ -360,9 +392,121 @@
       const box = document.getElementById('messages');
       const div = document.createElement('div');
       div.className = 'msg' + (Number(m.senderId) === me.id ? ' mine' : '') + (m.type === 1 ? ' file' : '');
-      div.innerHTML = `<strong>${m.senderUsername}:</strong> ${m.content}<div class="meta">${new Date(m.sentAtUtc).toLocaleTimeString()}</div>`;
+      const sender = document.createElement('strong');
+      sender.textContent = `${m.senderUsername}: `;
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = new Date(m.sentAtUtc).toLocaleTimeString();
+      div.append(sender, document.createTextNode(m.content), meta);
+
+      if (m.type === 1 && m.storedFileId) {
+        addStoredDownloadLink(m);
+      }
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
+    }
+
+    async function fallbackToStoredFile(file, reason) {
+      const key = `${activeConversationId}:${file.name}:${file.size}`;
+      if (fallbackStarted.has(key)) return;
+      fallbackStarted.add(key);
+
+      document.getElementById('p2pStatus').innerText = `P2P unavailable (${reason}). Uploading fallback...`;
+      logRtc(`Automatic fallback started: ${reason}`);
+
+      try {
+        const form = new FormData();
+        form.append('conversationId', activeConversationId);
+        form.append('file', file, file.name);
+        const ttlMinutes = Number(document.getElementById('fallbackTtl').value);
+        if (ttlMinutes >= 1 && ttlMinutes <= 10080) {
+          form.append('ttlMinutes', String(ttlMinutes));
+        }
+
+        const res = await fetch('/api/files/upload', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${jwt}` },
+          body: form
+        });
+        const raw = await res.text();
+        let data;
+        try {
+          data = JSON.parse(raw);
+        } catch {
+          if (!res.ok) throw new Error(raw || 'Fallback upload failed');
+          throw new Error('Fallback upload returned an invalid response.');
+        }
+        if (!res.ok) throw new Error(data.message || data.detail || 'Fallback upload failed');
+
+        document.getElementById('p2pStatus').innerText =
+          `P2P unavailable. Uploaded ${file.name} to fallback storage; expires ${new Date(data.fileExpiresAtUtc).toLocaleString()}.`;
+        logRtc(`Fallback upload complete: ${data.storedFileId}`);
+        addStoredDownloadLink(data);
+      } catch (error) {
+        document.getElementById('p2pStatus').innerText = `Fallback upload failed: ${error.message}`;
+        logRtc(`Fallback upload failed: ${error.message}`);
+      }
+    }
+
+    async function uploadFallbackManually() {
+      const file = document.getElementById('fileInput').files[0];
+      if (!file || !activeConversationId) {
+        alert('Open a conversation and select a file first.');
+        return;
+      }
+      fallbackStarted.delete(`${activeConversationId}:${file.name}:${file.size}`);
+      await fallbackToStoredFile(file, 'Manual Module 4 test');
+    }
+
+    function addP2PDownloadLink(url, name, size, transferId) {
+      const area = document.getElementById('downloadArea');
+      const existing = area.querySelector(`[data-transfer-id="${transferId}"]`);
+      if (existing) return;
+
+      const link = document.createElement('a');
+      link.dataset.transferId = transferId;
+      link.href = url;
+      link.download = name;
+      link.textContent = `Download P2P File: ${name} (${Math.round(size / 1024)} KB)`;
+      link.style.display = 'block';
+      area.appendChild(link);
+    }
+
+    function addStoredDownloadLink(message) {
+      const area = document.getElementById('downloadArea');
+      const id = `stored-${message.storedFileId}`;
+      if (area.querySelector(`[data-file-id="${id}"]`)) return;
+
+      const button = document.createElement('button');
+      button.dataset.fileId = id;
+      button.className = 'secondary';
+      const expiry = message.fileExpiresAtUtc
+        ? ` (expires ${new Date(message.fileExpiresAtUtc).toLocaleString()})`
+        : '';
+      button.textContent = `Download Stored File: ${message.fileName}${expiry}`;
+      button.onclick = () => downloadStoredFile(message.storedFileId, message.fileName);
+      area.appendChild(button);
+    }
+
+    async function downloadStoredFile(fileId, fileName) {
+      const res = await fetch(`/api/files/${fileId}/download`, {
+        headers: { Authorization: `Bearer ${jwt}` }
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.message || 'Download failed');
+        return;
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName || 'securechat-file';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
     }
 
     async function sendMessage() {

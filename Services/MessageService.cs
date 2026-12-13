@@ -164,7 +164,9 @@ public class MessageService : IMessageService
             message.FileName,
             message.FileSizeBytes,
             message.ContentType,
-            message.TransferId
+            message.TransferId,
+            message.StoredFileId,
+            message.FileExpiresAtUtc
         );
 
         return new MessageSendResult(MessageSendStatus.Success, dto, participantIds);
@@ -197,7 +199,9 @@ public class MessageService : IMessageService
                 m.FileName,
                 m.FileSizeBytes,
                 m.ContentType,
-                m.TransferId
+                m.TransferId,
+                m.StoredFileId,
+                m.FileExpiresAtUtc
             ))
             .ToListAsync();
 
