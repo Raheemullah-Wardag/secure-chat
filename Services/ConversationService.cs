@@ -8,10 +8,12 @@ namespace SecureChat.Api.Services;
 public class ConversationService : IConversationService
 {
     private readonly AppDbContext _db;
+    private readonly IConversationCacheService _cache;
 
-    public ConversationService(AppDbContext db)
+    public ConversationService(AppDbContext db, IConversationCacheService cache)
     {
         _db = db;
+        _cache = cache;
     }
 
     public async Task<ConversationDto?> GetOrCreateDirectConversationAsync(int currentUserId, int targetUserId)
@@ -60,7 +62,12 @@ public class ConversationService : IConversationService
 
     public async Task<List<ConversationDto>> GetUserConversationsAsync(int userId)
     {
-        return await _db.Conversations
+        if (_cache.TryGetUserConversations(userId, out List<ConversationDto> cachedConversations))
+        {
+            return cachedConversations;
+        }
+
+        var conversations = await _db.Conversations
             .Where(c => c.Participants.Any(p => p.UserId == userId))
             .OrderByDescending(c => c.CreatedAtUtc)
             .Select(c => new ConversationDto(
@@ -70,6 +77,35 @@ public class ConversationService : IConversationService
                 c.Participants.Select(p => new UserSummaryDto(p.User.Id, p.User.Username, p.User.Email)).ToList()
             ))
             .ToListAsync();
+
+        _cache.PopulateFromDb(userId, conversations);
+        return conversations;
+    }
+
+    public async Task PromoteConversationForParticipantsAsync(Guid conversationId)
+    {
+        var conversation = await _db.Conversations
+            .Where(c => c.Id == conversationId)
+            .Select(c => new ConversationDto(
+                c.Id,
+                c.IsGroup,
+                c.CreatedAtUtc,
+                c.Participants.Select(p => new UserSummaryDto(p.User.Id, p.User.Username, p.User.Email)).ToList()
+            ))
+            .FirstOrDefaultAsync();
+
+        if (conversation is null)
+            return;
+
+        var participantIds = await _db.ConversationParticipants
+            .Where(cp => cp.ConversationId == conversationId)
+            .Select(cp => cp.UserId)
+            .ToListAsync();
+
+        foreach (int participantId in participantIds)
+        {
+            _cache.Put(participantId, conversation);
+        }
     }
 
     public Task<bool> IsParticipantAsync(Guid conversationId, int userId)

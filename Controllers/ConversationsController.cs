@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using SecureChat.Api.Services;
 
@@ -12,11 +13,16 @@ public class ConversationsController : ControllerBase
 {
     private readonly IConversationService _conversations;
     private readonly IMessageService _messages;
+    private readonly IConversationCacheService _cache;
 
-    public ConversationsController(IConversationService conversations, IMessageService messages)
+    public ConversationsController(
+        IConversationService conversations,
+        IMessageService messages,
+        IConversationCacheService cache)
     {
         _conversations = conversations;
         _messages = messages;
+        _cache = cache;
     }
 
     [HttpPost("direct/{targetUserId:int}")]
@@ -55,6 +61,16 @@ public class ConversationsController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Access denied to this conversation." });
         }
         return Ok(result);
+    }
+
+    [HttpGet("cache-stats")]
+    [EndpointSummary("Get recent-conversation cache statistics")]
+    [EndpointDescription("Returns the authenticated user's LRU cache capacity, metrics, cached conversation count, and most-recent-first conversation IDs.")]
+    [ProducesResponseType(typeof(CacheStatsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public IActionResult GetMyCacheStats()
+    {
+        return Ok(_cache.GetStats(GetCurrentUserId()));
     }
 
     private int GetCurrentUserId()

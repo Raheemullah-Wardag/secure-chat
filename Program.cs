@@ -96,6 +96,8 @@ builder.Services.AddSwaggerGen(options =>
             - `GET /api/WebRtc/ice-servers` returns the STUN/TURN configuration.
             - `GET /api/WebRtc/presence` returns online user IDs.
             - `GET /api/WebRtc/presence/{userId}` checks one user's status.
+            - `GET /api/Conversations/cache-stats` returns the authenticated user's recent-conversation LRU
+              cache capacity, hit/miss/eviction metrics, and conversation ordering.
 
             ### Testing an actual P2P transfer
 
@@ -139,6 +141,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // Module 1 + Module 2 Services
 builder.Services.AddSingleton<IRateLimiter, TokenBucketRateLimiter>();
 builder.Services.AddSingleton<IPresenceTracker, PresenceTracker>();
+builder.Services.AddSingleton<IConversationCacheService, ConversationCacheService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IConversationService, ConversationService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
