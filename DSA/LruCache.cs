@@ -108,13 +108,12 @@ public class LruCache<TKey, TValue> where TKey : notnull
         lock (_lock)
         {
             var result = new List<TValue>(_map.Count);
-            Node? curr = _head.Next;
-            while (curr is not null && curr != _tail)
+            Node curr = _head.Next!;
+            while (curr != _tail)
             {
                 result.Add(curr.Value);
-                curr = curr.Next;
+                curr = curr.Next!;
             }
-            Hits++;
             return result;
         }
     }
@@ -122,6 +121,11 @@ public class LruCache<TKey, TValue> where TKey : notnull
     public void RecordMiss()
     {
         lock (_lock) Misses++;
+    }
+
+    public void RecordHit()
+    {
+        lock (_lock) Hits++;
     }
 
     // --- Private O(1) Doubly Linked List Pointer Helpers ---

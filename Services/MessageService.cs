@@ -77,7 +77,7 @@ public class MessageService : IMessageService
             .FirstAsync();
 
         var participantIds = await _conversations.GetParticipantIdsAsync(conversationId);
-        await _conversations.PromoteConversationForParticipantsAsync(conversationId);
+        await _conversations.PromoteConversationForParticipantsAsync(conversationId, participantIds);
 
         var dto = new MessageDto(
             message.Id,
@@ -153,7 +153,7 @@ public class MessageService : IMessageService
             .Select(user => user.Username)
             .FirstAsync();
         List<int> participantIds = await _conversations.GetParticipantIdsAsync(conversationId);
-        await _conversations.PromoteConversationForParticipantsAsync(conversationId);
+        await _conversations.PromoteConversationForParticipantsAsync(conversationId, participantIds);
 
         var dto = new MessageDto(
             message.Id,

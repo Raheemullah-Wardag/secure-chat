@@ -49,6 +49,15 @@ public class ConversationsController : ControllerBase
         return Ok(list);
     }
 
+    [HttpGet("recent")]
+    [ProducesResponseType(typeof(List<SecureChat.Api.DTOs.ConversationDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetRecentConversations()
+    {
+        var list = await _conversations.GetRecentConversationsAsync(GetCurrentUserId());
+        return Ok(list);
+    }
+
     [HttpGet("{conversationId:guid}/messages")]
     [ProducesResponseType(typeof(SecureChat.Api.DTOs.PagedMessagesDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

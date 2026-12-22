@@ -96,6 +96,8 @@ builder.Services.AddSwaggerGen(options =>
             - `GET /api/WebRtc/ice-servers` returns the STUN/TURN configuration.
             - `GET /api/WebRtc/presence` returns online user IDs.
             - `GET /api/WebRtc/presence/{userId}` checks one user's status.
+            - `GET /api/Conversations` returns all conversations ordered by latest backend activity.
+            - `GET /api/Conversations/recent` returns only the authenticated user's LRU-cached recent conversations.
             - `GET /api/Conversations/cache-stats` returns the authenticated user's recent-conversation LRU
               cache capacity, hit/miss/eviction metrics, and conversation ordering.
 

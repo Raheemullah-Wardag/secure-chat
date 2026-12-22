@@ -135,7 +135,7 @@ public class FileService : IFileService
 
         // Broadcast to any online participants via SignalR
         var participantIds = await _conversations.GetParticipantIdsAsync(conversationId);
-        await _conversations.PromoteConversationForParticipantsAsync(conversationId);
+        await _conversations.PromoteConversationForParticipantsAsync(conversationId, participantIds);
         await _hubContext.Clients.Users(participantIds.Select(id => id.ToString()).ToList())
             .SendAsync("ReceiveMessage", dto, ct);
 

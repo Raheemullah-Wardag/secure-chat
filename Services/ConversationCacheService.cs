@@ -16,8 +16,13 @@ public class ConversationCacheService : IConversationCacheService
         // Configurable capacity (set to 3 or 5 in appsettings.json to easily demo eviction!)
         _capacityPerUser = int.TryParse(config["Cache:RecentConversationsCapacity"], out int cap)
             ? Math.Max(1, cap)
-            : 10;
+            : 3;
     }
+
+    public int Capacity => _capacityPerUser;
+
+    public bool HasEntries(int userId)
+        => _userCaches.TryGetValue(userId, out var cache) && cache.Count > 0;
 
     private LruCache<Guid, ConversationDto> GetOrCreateUserCache(int userId)
         => _userCaches.GetOrAdd(userId, _ => new LruCache<Guid, ConversationDto>(_capacityPerUser));
@@ -27,6 +32,7 @@ public class ConversationCacheService : IConversationCacheService
         if (_userCaches.TryGetValue(userId, out var cache) && cache.Count > 0)
         {
             conversations = cache.GetAllMostRecentFirst();
+            cache.RecordHit();
             return true; // Cache Hit! Zero DB queries
         }
 

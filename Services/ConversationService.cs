@@ -49,7 +49,7 @@ public class ConversationService : IConversationService
             conversationId = conversation.Id;
         }
 
-        return await _db.Conversations
+        var dto = await _db.Conversations
             .Where(c => c.Id == conversationId)
             .Select(c => new ConversationDto(
                 c.Id,
@@ -58,18 +58,15 @@ public class ConversationService : IConversationService
                 c.Participants.Select(p => new UserSummaryDto(p.User.Id, p.User.Username, p.User.Email)).ToList()
             ))
             .FirstAsync();
+        _cache.Put(currentUserId, dto);
+        return dto;
     }
 
     public async Task<List<ConversationDto>> GetUserConversationsAsync(int userId)
     {
-        if (_cache.TryGetUserConversations(userId, out List<ConversationDto> cachedConversations))
-        {
-            return cachedConversations;
-        }
-
         var conversations = await _db.Conversations
             .Where(c => c.Participants.Any(p => p.UserId == userId))
-            .OrderByDescending(c => c.CreatedAtUtc)
+            .OrderByDescending(c => c.Messages.Max(m => (DateTime?)m.SentAtUtc) ?? c.CreatedAtUtc)
             .Select(c => new ConversationDto(
                 c.Id,
                 c.IsGroup,
@@ -78,12 +75,26 @@ public class ConversationService : IConversationService
             ))
             .ToListAsync();
 
-        _cache.PopulateFromDb(userId, conversations);
+        if (!_cache.HasEntries(userId))
+            _cache.PopulateFromDb(userId, conversations);
         return conversations;
     }
 
-    public async Task PromoteConversationForParticipantsAsync(Guid conversationId)
+    public async Task<List<ConversationDto>> GetRecentConversationsAsync(int userId)
     {
+        if (_cache.TryGetUserConversations(userId, out var cached))
+            return cached;
+
+        var all = await GetUserConversationsAsync(userId);
+        return all.Take(_cache.Capacity).ToList();
+    }
+
+    public async Task PromoteConversationForParticipantsAsync(Guid conversationId, List<int> participantIds)
+    {
+        bool needsDto = participantIds.Any(uid => !_cache.TouchIfCached(uid, conversationId));
+        if (!needsDto)
+            return;
+
         var conversation = await _db.Conversations
             .Where(c => c.Id == conversationId)
             .Select(c => new ConversationDto(
@@ -97,14 +108,10 @@ public class ConversationService : IConversationService
         if (conversation is null)
             return;
 
-        var participantIds = await _db.ConversationParticipants
-            .Where(cp => cp.ConversationId == conversationId)
-            .Select(cp => cp.UserId)
-            .ToListAsync();
-
         foreach (int participantId in participantIds)
         {
-            _cache.Put(participantId, conversation);
+            if (!_cache.TouchIfCached(participantId, conversationId))
+                _cache.Put(participantId, conversation);
         }
     }
 

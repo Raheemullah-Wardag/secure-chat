@@ -6,6 +6,8 @@ public record CacheStatsDto(int UserId, int Capacity, int CachedCount, int Hits,
 
 public interface IConversationCacheService
 {
+    int Capacity { get; }
+    bool HasEntries(int userId);
     bool TryGetUserConversations(int userId, out List<ConversationDto> conversations);
     void PopulateFromDb(int userId, List<ConversationDto> newestFirstFromDb);
     void Put(int userId, ConversationDto conversation);
