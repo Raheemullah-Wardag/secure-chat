@@ -6921,19 +6921,19 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\Raheem\\.nuget\\packages\\": {}
+    "C:\\Users\\msmud\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "F:\\Secure Chat\\SecureChat\\Securechat-Backend\\SecureChat.Api\\SecureChat.Api.csproj",
+      "projectUniqueName": "C:\\Users\\msmud\\OneDrive\\Documents\\dsa project\\secure-chat\\SecureChat.Api.csproj",
       "projectName": "SecureChat.Api",
-      "projectPath": "F:\\Secure Chat\\SecureChat\\Securechat-Backend\\SecureChat.Api\\SecureChat.Api.csproj",
-      "packagesPath": "C:\\Users\\Raheem\\.nuget\\packages\\",
-      "outputPath": "F:\\Secure Chat\\SecureChat\\Securechat-Backend\\SecureChat.Api\\obj\\",
+      "projectPath": "C:\\Users\\msmud\\OneDrive\\Documents\\dsa project\\secure-chat\\SecureChat.Api.csproj",
+      "packagesPath": "C:\\Users\\msmud\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\msmud\\OneDrive\\Documents\\dsa project\\secure-chat\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "C:\\Users\\Raheem\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        "C:\\Users\\msmud\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net8.0"
@@ -7008,19 +7008,19 @@
         "downloadDependencies": [
           {
             "name": "Microsoft.AspNetCore.App.Ref",
-            "version": "[8.0.34, 8.0.34]"
+            "version": "[8.0.31, 8.0.31]"
           },
           {
             "name": "Microsoft.NETCore.App.Host.win-x64",
-            "version": "[8.0.34, 8.0.34]"
+            "version": "[8.0.31, 8.0.31]"
           },
           {
             "name": "Microsoft.NETCore.App.Ref",
-            "version": "[8.0.34, 8.0.34]"
+            "version": "[8.0.31, 8.0.31]"
           },
           {
             "name": "Microsoft.WindowsDesktop.App.Ref",
-            "version": "[8.0.34, 8.0.34]"
+            "version": "[8.0.31, 8.0.31]"
           }
         ],
         "frameworkReferences": {
@@ -7031,7 +7031,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.404/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.401/PortableRuntimeIdentifierGraph.json"
       }
     }
   }
