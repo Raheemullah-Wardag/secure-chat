@@ -82,3 +82,15 @@ F:\Secure Chat\SecureChat\Securechat-Backend\SecureChat.Api\obj\Debug\net8.0\ref
 F:\Secure Chat\SecureChat\Securechat-Backend\SecureChat.Api\obj\Debug\net8.0\SecureChat.Api.pdb
 F:\Secure Chat\SecureChat\Securechat-Backend\SecureChat.Api\obj\Debug\net8.0\SecureChat.Api.genruntimeconfig.cache
 F:\Secure Chat\SecureChat\Securechat-Backend\SecureChat.Api\obj\Debug\net8.0\ref\SecureChat.Api.dll
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\SecureChat.Api.csproj.AssemblyReference.cache
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\rpswa.dswa.cache.json
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\SecureChat.Api.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\SecureChat.Api.AssemblyInfoInputs.cache
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\SecureChat.Api.AssemblyInfo.cs
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\SecureChat.Api.csproj.CoreCompileInputs.cache
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\SecureChat.Api.MvcApplicationPartsAssemblyInfo.cs
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\SecureChat.Api.MvcApplicationPartsAssemblyInfo.cache
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\SecureChat.Api.sourcelink.json
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\SecureChat.Api.dll
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\refint\SecureChat.Api.dll
+C:\Users\msmud\OneDrive\Documents\dsa project\secure-chat\obj\Debug\net8.0\SecureChat.Api.pdb
