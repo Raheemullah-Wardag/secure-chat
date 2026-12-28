@@ -149,6 +149,7 @@ builder.Services.AddSingleton<IMessageBufferService, MessageBufferService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
 builder.Services.AddScoped<IConversationService, ConversationService>();
+builder.Services.AddSingleton<IMessageBufferService, MessageBufferService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
 
 // Module 4 fallback storage services

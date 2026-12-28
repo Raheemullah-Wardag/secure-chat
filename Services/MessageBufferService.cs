@@ -1,139 +1,123 @@
-using System.Collections.Concurrent;
-using SecureChat.Api.DSA;
 using SecureChat.Api.DTOs;
 
 namespace SecureChat.Api.Services;
 
 public class MessageBufferService : IMessageBufferService
 {
-    private sealed class WindowEntry
-    {
-        public MessageDeque<MessageDto> Deque { get; }
-        public bool HasMoreOlder { get; set; }
+    private readonly object _gate = new();
+    private readonly Dictionary<(int RequesterId, Guid ConversationId), WindowState> _windows = new();
 
-        public WindowEntry(int maxCapacity)
+    public int DefaultPageSize => 20;
+
+    public MessageWindowDto? GetWindow(int requesterId, Guid conversationId)
+    {
+        lock (_gate)
         {
-            Deque = new MessageDeque<MessageDto>(maxCapacity);
+            return _windows.TryGetValue((requesterId, conversationId), out var window)
+                ? window.ToDto(conversationId)
+                : null;
         }
     }
 
-    // Independent Deque per (UserId, ConversationId) pair
-    private readonly ConcurrentDictionary<(int UserId, Guid ConversationId), WindowEntry> _windows = new();
-    private readonly int _maxWindowMessages;
-
-    public int DefaultPageSize { get; }
-
-    public MessageBufferService(IConfiguration config)
+    public bool HasWindow(int requesterId, Guid conversationId)
     {
-        DefaultPageSize = int.TryParse(config["MessageBuffer:PageSize"], out int p) ? Math.Clamp(p, 5, 100) : 20;
-        _maxWindowMessages = int.TryParse(config["MessageBuffer:MaxWindowMessages"], out int m) ? Math.Max(20, m) : 200;
-    }
-
-    public bool HasWindow(int userId, Guid conversationId)
-        => _windows.ContainsKey((userId, conversationId));
-
-    public void SetWindow(int userId, Guid conversationId, IReadOnlyList<MessageDto> oldestToNewest, bool hasMoreOlder)
-    {
-        var entry = _windows.GetOrAdd((userId, conversationId), _ => new WindowEntry(_maxWindowMessages));
-        lock (entry)
+        lock (_gate)
         {
-            entry.Deque.Clear();
-            entry.Deque.AppendBatch(oldestToNewest);
-            entry.HasMoreOlder = hasMoreOlder;
+            return _windows.ContainsKey((requesterId, conversationId));
         }
     }
 
-    public void PrependOlderBatch(int userId, Guid conversationId, IReadOnlyList<MessageDto> olderOldestToNewest, bool hasMoreOlder)
+    public void SetWindow(int requesterId, Guid conversationId, List<MessageDto> messages, bool hasMoreOlder)
     {
-        if (!_windows.TryGetValue((userId, conversationId), out var entry))
-            return;
-
-        lock (entry)
+        lock (_gate)
         {
-            entry.Deque.PrependOlderBatch(olderOldestToNewest);
-            entry.HasMoreOlder = hasMoreOlder;
+            _windows[(requesterId, conversationId)] = new WindowState(messages, hasMoreOlder);
         }
     }
 
-    public void AppendNewMessageToOpenWindows(Guid conversationId, MessageDto message, IEnumerable<int> participantIds)
+    public bool TryPeekFront(int requesterId, Guid conversationId, out MessageDto? oldestMessage)
     {
-        foreach (int uid in participantIds)
+        lock (_gate)
         {
-            if (_windows.TryGetValue((uid, conversationId), out var entry))
+            if (_windows.TryGetValue((requesterId, conversationId), out var window) &&
+                window.Messages.First is not null)
             {
-                lock (entry)
-                {
-                    // Avoid duplicate back-append if already at Back
-                    if (entry.Deque.TryPeekBack(out var back) && back?.Id == message.Id)
-                        continue;
+                oldestMessage = window.Messages.First.Value;
+                return true;
+            }
 
-                    entry.Deque.PushBack(message);
-                }
+            oldestMessage = null;
+            return false;
+        }
+    }
+
+    public void PrependOlderBatch(
+        int requesterId,
+        Guid conversationId,
+        List<MessageDto> olderMessages,
+        bool hasMoreOlder)
+    {
+        lock (_gate)
+        {
+            if (!_windows.TryGetValue((requesterId, conversationId), out var window))
+                return;
+
+            for (int i = olderMessages.Count - 1; i >= 0; i--)
+                window.Messages.AddFirst(olderMessages[i]);
+            window.HasMoreOlder = hasMoreOlder;
+        }
+    }
+
+    public DequeStatsDto? GetStats(int requesterId, Guid conversationId)
+    {
+        lock (_gate)
+        {
+            if (!_windows.TryGetValue((requesterId, conversationId), out var window))
+                return null;
+
+            return new DequeStatsDto(
+                conversationId,
+                window.Messages.Count,
+                window.HasMoreOlder,
+                window.Messages.First?.Value.Id,
+                window.Messages.Last?.Value.Id);
+        }
+    }
+
+    public void AppendNewMessageToOpenWindows(Guid conversationId, MessageDto message, List<int> participantIds)
+    {
+        lock (_gate)
+        {
+            foreach (int participantId in participantIds)
+            {
+                if (_windows.TryGetValue((participantId, conversationId), out var window))
+                    window.Messages.AddLast(message);
             }
         }
     }
 
-    public bool TryPeekFront(int userId, Guid conversationId, out MessageDto? oldestMessage)
+    public void CloseWindow(int requesterId, Guid conversationId)
     {
-        if (_windows.TryGetValue((userId, conversationId), out var entry))
+        lock (_gate)
         {
-            return entry.Deque.TryPeekFront(out oldestMessage);
-        }
-
-        oldestMessage = null;
-        return false;
-    }
-
-    public MessageWindowDto? GetWindow(int userId, Guid conversationId)
-    {
-        if (!_windows.TryGetValue((userId, conversationId), out var entry))
-            return null;
-
-        lock (entry)
-        {
-            return new MessageWindowDto(
-                conversationId,
-                entry.Deque.Count,
-                entry.Deque.MaxCapacity,
-                entry.HasMoreOlder,
-                entry.Deque.FrontPrepends,
-                entry.Deque.BackAppends,
-                entry.Deque.ToList()
-            );
+            _windows.Remove((requesterId, conversationId));
         }
     }
 
-    public DequeStatsDto? GetStats(int userId, Guid conversationId)
+    private sealed class WindowState
     {
-        if (!_windows.TryGetValue((userId, conversationId), out var entry))
-            return null;
-
-        lock (entry)
+        public WindowState(IEnumerable<MessageDto> messages, bool hasMoreOlder)
         {
-            entry.Deque.TryPeekFront(out var front);
-            entry.Deque.TryPeekBack(out var back);
-
-            return new DequeStatsDto(
-                userId,
-                conversationId,
-                entry.Deque.Count,
-                entry.Deque.MaxCapacity,
-                entry.HasMoreOlder,
-                entry.Deque.FrontPrepends,
-                entry.Deque.BackAppends,
-                front?.Id,
-                front?.SentAtUtc,
-                back?.Id,
-                back?.SentAtUtc
-            );
+            Messages = new LinkedList<MessageDto>(messages);
+            HasMoreOlder = hasMoreOlder;
         }
-    }
 
-    public void CloseWindow(int userId, Guid conversationId)
-    {
-        if (_windows.TryRemove((userId, conversationId), out var entry))
+        public LinkedList<MessageDto> Messages { get; }
+        public bool HasMoreOlder { get; set; }
+
+        public MessageWindowDto ToDto(Guid conversationId)
         {
-            lock (entry) entry.Deque.Clear();
+            return new MessageWindowDto(conversationId, Messages.ToList(), HasMoreOlder);
         }
     }
 }

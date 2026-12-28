@@ -11,6 +11,7 @@ public class MessageService : IMessageService
     private readonly AppDbContext _db;
     private readonly IConversationService _conversations;
     private readonly IRateLimiter _rateLimiter;
+    private readonly IMessageBufferService _buffer;
 
     // Anti-spam chat bucket: 15 burst messages, refills 2 messages/second
     private static readonly RateLimitPolicy ChatRatePolicy = new(
@@ -18,11 +19,16 @@ public class MessageService : IMessageService
         RefillTokensPerSecond: 2.0
     );
 
-    public MessageService(AppDbContext db, IConversationService conversations, IRateLimiter rateLimiter)
+    public MessageService(
+        AppDbContext db,
+        IConversationService conversations,
+        IRateLimiter rateLimiter,
+        IMessageBufferService buffer)
     {
         _db = db;
         _conversations = conversations;
         _rateLimiter = rateLimiter;
+        _buffer = buffer;
     }
 
     public async Task<MessageSendResult> SendMessageAsync(int senderId, Guid conversationId, string content)
@@ -77,7 +83,6 @@ public class MessageService : IMessageService
             .FirstAsync();
 
         var participantIds = await _conversations.GetParticipantIdsAsync(conversationId);
-        await _conversations.PromoteConversationForParticipantsAsync(conversationId, participantIds);
 
         var dto = new MessageDto(
             message.Id,
@@ -88,6 +93,9 @@ public class MessageService : IMessageService
             message.Type,
             message.SentAtUtc
         );
+
+        await _conversations.PromoteConversationForParticipantsAsync(conversationId, participantIds);
+        _buffer.AppendNewMessageToOpenWindows(conversationId, dto, participantIds);
 
         return new MessageSendResult(MessageSendStatus.Success, dto, participantIds);
     }
@@ -153,7 +161,6 @@ public class MessageService : IMessageService
             .Select(user => user.Username)
             .FirstAsync();
         List<int> participantIds = await _conversations.GetParticipantIdsAsync(conversationId);
-        await _conversations.PromoteConversationForParticipantsAsync(conversationId, participantIds);
 
         var dto = new MessageDto(
             message.Id,
@@ -170,6 +177,9 @@ public class MessageService : IMessageService
             message.StoredFileId,
             message.FileExpiresAtUtc
         );
+
+        await _conversations.PromoteConversationForParticipantsAsync(conversationId, participantIds);
+        _buffer.AppendNewMessageToOpenWindows(conversationId, dto, participantIds);
 
         return new MessageSendResult(MessageSendStatus.Success, dto, participantIds);
     }
@@ -211,5 +221,103 @@ public class MessageService : IMessageService
 
         bool hasMore = (page * pageSize) < totalCount;
         return new PagedMessagesDto(conversationId, page, pageSize, totalCount, hasMore, items);
+    }
+
+    public async Task<MessageWindowDto?> GetOrLoadWindowAsync(int requesterId, Guid conversationId, int? pageSize = null)
+    {
+        if (!await _conversations.IsParticipantAsync(conversationId, requesterId))
+            return null;
+
+        var existing = _buffer.GetWindow(requesterId, conversationId);
+        if (existing is not null)
+            return existing;
+
+        int take = Math.Clamp(pageSize ?? _buffer.DefaultPageSize, 1, 100);
+        var query = _db.Messages.Where(m => m.ConversationId == conversationId);
+        int totalCount = await query.CountAsync();
+
+        var latestBatch = await query
+            .OrderByDescending(m => m.SentAtUtc)
+            .ThenByDescending(m => m.Id)
+            .Take(take)
+            .Select(m => new MessageDto(
+                m.Id,
+                m.ConversationId,
+                m.SenderId,
+                m.Sender.Username,
+                m.Content,
+                m.Type,
+                m.SentAtUtc,
+                m.FileName,
+                m.FileSizeBytes,
+                m.ContentType,
+                m.TransferId,
+                m.StoredFileId,
+                m.FileExpiresAtUtc))
+            .ToListAsync();
+
+        latestBatch.Reverse();
+        bool hasMoreOlder = totalCount > latestBatch.Count;
+        _buffer.SetWindow(requesterId, conversationId, latestBatch, hasMoreOlder);
+        return _buffer.GetWindow(requesterId, conversationId);
+    }
+
+    public async Task<MessageWindowDto?> LoadOlderIntoWindowAsync(
+        int requesterId,
+        Guid conversationId,
+        int? pageSize = null)
+    {
+        if (!await _conversations.IsParticipantAsync(conversationId, requesterId))
+            return null;
+
+        if (!_buffer.HasWindow(requesterId, conversationId))
+            return await GetOrLoadWindowAsync(requesterId, conversationId, pageSize);
+
+        if (!_buffer.TryPeekFront(requesterId, conversationId, out var oldestVisible) || oldestVisible is null)
+            return _buffer.GetWindow(requesterId, conversationId);
+
+        int take = Math.Clamp(pageSize ?? _buffer.DefaultPageSize, 1, 100);
+        var olderPlusOne = await _db.Messages
+            .Where(m => m.ConversationId == conversationId &&
+                        (m.SentAtUtc < oldestVisible.SentAtUtc ||
+                         (m.SentAtUtc == oldestVisible.SentAtUtc &&
+                          m.Id.CompareTo(oldestVisible.Id) < 0)))
+            .OrderByDescending(m => m.SentAtUtc)
+            .ThenByDescending(m => m.Id)
+            .Take(take + 1)
+            .Select(m => new MessageDto(
+                m.Id,
+                m.ConversationId,
+                m.SenderId,
+                m.Sender.Username,
+                m.Content,
+                m.Type,
+                m.SentAtUtc,
+                m.FileName,
+                m.FileSizeBytes,
+                m.ContentType,
+                m.TransferId,
+                m.StoredFileId,
+                m.FileExpiresAtUtc))
+            .ToListAsync();
+
+        bool hasMoreOlder = olderPlusOne.Count > take;
+        var olderBatch = olderPlusOne.Take(take).ToList();
+        olderBatch.Reverse();
+        _buffer.PrependOlderBatch(requesterId, conversationId, olderBatch, hasMoreOlder);
+        return _buffer.GetWindow(requesterId, conversationId);
+    }
+
+    public async Task<DequeStatsDto?> GetWindowStatsAsync(int requesterId, Guid conversationId)
+    {
+        if (!await _conversations.IsParticipantAsync(conversationId, requesterId))
+            return null;
+
+        return _buffer.GetStats(requesterId, conversationId);
+    }
+
+    public void CloseWindow(int requesterId, Guid conversationId)
+    {
+        _buffer.CloseWindow(requesterId, conversationId);
     }
 }

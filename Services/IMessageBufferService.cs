@@ -5,12 +5,17 @@ namespace SecureChat.Api.Services;
 public interface IMessageBufferService
 {
     int DefaultPageSize { get; }
-    bool HasWindow(int userId, Guid conversationId);
-    void SetWindow(int userId, Guid conversationId, IReadOnlyList<MessageDto> oldestToNewest, bool hasMoreOlder);
-    void PrependOlderBatch(int userId, Guid conversationId, IReadOnlyList<MessageDto> olderOldestToNewest, bool hasMoreOlder);
-    void AppendNewMessageToOpenWindows(Guid conversationId, MessageDto message, IEnumerable<int> participantIds);
-    bool TryPeekFront(int userId, Guid conversationId, out MessageDto? oldestMessage);
-    MessageWindowDto? GetWindow(int userId, Guid conversationId);
-    DequeStatsDto? GetStats(int userId, Guid conversationId);
-    void CloseWindow(int userId, Guid conversationId);
+
+    MessageWindowDto? GetWindow(int requesterId, Guid conversationId);
+    bool HasWindow(int requesterId, Guid conversationId);
+    void SetWindow(int requesterId, Guid conversationId, List<MessageDto> messages, bool hasMoreOlder);
+    bool TryPeekFront(int requesterId, Guid conversationId, out MessageDto? oldestMessage);
+    void PrependOlderBatch(
+        int requesterId,
+        Guid conversationId,
+        List<MessageDto> olderMessages,
+        bool hasMoreOlder);
+    DequeStatsDto? GetStats(int requesterId, Guid conversationId);
+    void AppendNewMessageToOpenWindows(Guid conversationId, MessageDto message, List<int> participantIds);
+    void CloseWindow(int requesterId, Guid conversationId);
 }

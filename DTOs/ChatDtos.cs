@@ -35,3 +35,17 @@ public record PagedMessagesDto(
     bool HasMore,
     List<MessageDto> Items
 );
+
+public record MessageWindowDto(
+    Guid ConversationId,
+    List<MessageDto> Items,
+    bool HasMoreOlder
+);
+
+public record DequeStatsDto(
+    Guid ConversationId,
+    int MessageCount,
+    bool HasMoreOlder,
+    Guid? OldestMessageId,
+    Guid? NewestMessageId
+);

@@ -29,4 +29,8 @@ public interface IMessageService
         long fileSizeBytes,
         string contentType);
     Task<PagedMessagesDto?> GetMessagesAsync(int requesterId, Guid conversationId, int page = 1, int pageSize = 20);
+    Task<MessageWindowDto?> GetOrLoadWindowAsync(int requesterId, Guid conversationId, int? pageSize = null);
+    Task<MessageWindowDto?> LoadOlderIntoWindowAsync(int requesterId, Guid conversationId, int? pageSize = null);
+    Task<DequeStatsDto?> GetWindowStatsAsync(int requesterId, Guid conversationId);
+    void CloseWindow(int requesterId, Guid conversationId);
 }
