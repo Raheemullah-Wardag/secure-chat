@@ -72,6 +72,50 @@ public class ConversationsController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("{conversationId:guid}/window")]
+    [ProducesResponseType(typeof(SecureChat.Api.DTOs.MessageWindowDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetMessageWindow(Guid conversationId, [FromQuery] int? pageSize)
+    {
+        var window = await _messages.GetOrLoadWindowAsync(GetCurrentUserId(), conversationId, pageSize);
+        if (window is null)
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Access denied to this conversation." });
+
+        return Ok(window);
+    }
+
+    [HttpGet("{conversationId:guid}/window/older")]
+    [ProducesResponseType(typeof(SecureChat.Api.DTOs.MessageWindowDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> LoadOlderMessages(Guid conversationId, [FromQuery] int? pageSize)
+    {
+        var window = await _messages.LoadOlderIntoWindowAsync(GetCurrentUserId(), conversationId, pageSize);
+        if (window is null)
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Access denied to this conversation." });
+
+        return Ok(window);
+    }
+
+    [HttpGet("{conversationId:guid}/window/stats")]
+    [ProducesResponseType(typeof(SecureChat.Api.DTOs.DequeStatsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetMessageWindowStats(Guid conversationId)
+    {
+        var stats = await _messages.GetWindowStatsAsync(GetCurrentUserId(), conversationId);
+        if (stats is null)
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Access denied to this conversation." });
+
+        return Ok(stats);
+    }
+
+    [HttpDelete("{conversationId:guid}/window")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public IActionResult CloseMessageWindow(Guid conversationId)
+    {
+        _messages.CloseWindow(GetCurrentUserId(), conversationId);
+        return NoContent();
+    }
+
     [HttpGet("cache-stats")]
     [EndpointSummary("Get recent-conversation cache statistics")]
     [EndpointDescription("Returns the authenticated user's LRU cache capacity, metrics, cached conversation count, and most-recent-first conversation IDs.")]

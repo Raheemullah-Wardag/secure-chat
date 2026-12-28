@@ -14,6 +14,7 @@ public class FileService : IFileService
 {
     private readonly AppDbContext _db;
     private readonly IConversationService _conversations;
+    private readonly IMessageBufferService _buffer;
     private readonly IStorageClient _storage;
     private readonly IRateLimiter _rateLimiter;
     private readonly IPresenceTracker _presence;
@@ -30,6 +31,7 @@ public class FileService : IFileService
     public FileService(
         AppDbContext db,
         IConversationService conversations,
+        IMessageBufferService buffer,
         IStorageClient storage,
         IRateLimiter rateLimiter,
         IPresenceTracker presence,
@@ -39,6 +41,7 @@ public class FileService : IFileService
     {
         _db = db;
         _conversations = conversations;
+        _buffer = buffer;
         _storage = storage;
         _rateLimiter = rateLimiter;
         _presence = presence;
@@ -136,6 +139,7 @@ public class FileService : IFileService
         // Broadcast to any online participants via SignalR
         var participantIds = await _conversations.GetParticipantIdsAsync(conversationId);
         await _conversations.PromoteConversationForParticipantsAsync(conversationId, participantIds);
+        _buffer.AppendNewMessageToOpenWindows(conversationId, dto, participantIds);
         await _hubContext.Clients.Users(participantIds.Select(id => id.ToString()).ToList())
             .SendAsync("ReceiveMessage", dto, ct);
 
