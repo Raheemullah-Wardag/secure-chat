@@ -6921,24 +6921,32 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\Raheem\\.nuget\\packages\\": {}
+    "C:\\Users\\Ahmad\\.nuget\\packages\\": {},
+    "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "F:\\Secure Chat\\SecureChat\\Securechat-Backend\\SecureChat.Api\\SecureChat.Api.csproj",
+      "projectUniqueName": "D:\\DSA projrct\\secure-chat\\SecureChat.Api.csproj",
       "projectName": "SecureChat.Api",
-      "projectPath": "F:\\Secure Chat\\SecureChat\\Securechat-Backend\\SecureChat.Api\\SecureChat.Api.csproj",
-      "packagesPath": "C:\\Users\\Raheem\\.nuget\\packages\\",
-      "outputPath": "F:\\Secure Chat\\SecureChat\\Securechat-Backend\\SecureChat.Api\\obj\\",
+      "projectPath": "D:\\DSA projrct\\secure-chat\\SecureChat.Api.csproj",
+      "packagesPath": "C:\\Users\\Ahmad\\.nuget\\packages\\",
+      "outputPath": "D:\\DSA projrct\\secure-chat\\obj\\",
       "projectStyle": "PackageReference",
+      "fallbackFolders": [
+        "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
+      ],
       "configFilePaths": [
-        "C:\\Users\\Raheem\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        "C:\\Users\\Ahmad\\AppData\\Roaming\\NuGet\\NuGet.Config",
+        "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
+        "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
       ],
       "originalTargetFrameworks": [
         "net8.0"
       ],
       "sources": {
+        "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
+        "C:\\Program Files\\dotnet\\library-packs": {},
         "https://api.nuget.org/v3/index.json": {}
       },
       "frameworks": {
@@ -7008,19 +7016,19 @@
         "downloadDependencies": [
           {
             "name": "Microsoft.AspNetCore.App.Ref",
-            "version": "[8.0.34, 8.0.34]"
+            "version": "[8.0.31, 8.0.31]"
           },
           {
             "name": "Microsoft.NETCore.App.Host.win-x64",
-            "version": "[8.0.34, 8.0.34]"
+            "version": "[8.0.31, 8.0.31]"
           },
           {
             "name": "Microsoft.NETCore.App.Ref",
-            "version": "[8.0.34, 8.0.34]"
+            "version": "[8.0.31, 8.0.31]"
           },
           {
             "name": "Microsoft.WindowsDesktop.App.Ref",
-            "version": "[8.0.34, 8.0.34]"
+            "version": "[8.0.31, 8.0.31]"
           }
         ],
         "frameworkReferences": {
@@ -7031,7 +7039,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.404/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.401/PortableRuntimeIdentifierGraph.json"
       }
     }
   }
